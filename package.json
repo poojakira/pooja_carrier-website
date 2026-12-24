@@ -10,16 +10,19 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
-    "next": "16.4.0",
+    "next": "16.5.3",
+    "pdfkit": "0.20.2",
     "react": "19.1.1",
-    "react-dom": "19.1.1",
-    "pdfkit": "0.20.2"
+    "react-dom": "19.1.1"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
+    "@types/pdfkit": "0.17.6",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "typescript": "^5.8.3",
-    "@types/pdfkit": "0.17.6"
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   }
 }
