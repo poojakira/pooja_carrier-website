@@ -21,15 +21,15 @@ The first fresh build includes:
 
 - a polished public landing page;
 - local-first master resume editing;
-- an evidence-locked Resume Tweaker with job-specific rewriting, ATS alignment, impact/concise modes, protected-fact checks, exact before/after edits, and unresolved-gap warnings;
+- a Resume Tweaker with job-specific rewriting, ATS alignment, impact/concise modes, protected-fact checks, exact before/after edits, and unresolved-gap warnings;
 - deterministic readiness scoring across completeness, impact, clarity, and keyword breadth;
 - job-description evaluation with evidence overlap;
 - explicit-requirement extraction and weighting;
 - work-authorization and sponsorship-language review;
-- a posting-based visa sponsorship indicator rendered as a percentage, with rule-based confidence and evidence; this is not a calibrated probability;
-- a heuristic role-chance indicator rendered as a percentage, with transparent factors and an explicit uncertainty disclaimer; it does not predict employer selection;
+- posting excerpts and sponsorship categories for recruiter follow-up,
+- role alignment categories and matched terms for human review,
 - conservative posting-legitimacy observations;
-- live public employer-board ingestion for Greenhouse, Lever, Ashby, SmartRecruiters, and supported public Workday career sites, with server-side host allowlisting, source timestamps, official apply links, resume fit, role-chance estimates, and sponsorship signals;
+- live public employer-board ingestion for Greenhouse, Lever, Ashby, SmartRecruiters, and supported public Workday career sites, with server-side host allowlisting, source timestamps, official apply links, resume fit, role alignment, and sponsorship signals;
 - a demo job discovery catalog as an offline/fallback path;
 - application-kit planning for resume, cover letter, recruiter note, and follow-up;
 - a human-review gate that never auto-submits;
@@ -129,4 +129,6 @@ Maintenance checks and their limits are recorded in [the October 9 fix verificat
 
 GitHub Actions was reported disabled in the repository's October 9 verification record. The committed `.github/workflows/ci.yml` contains Node.js 22 installation, type-checking and build steps, but successful local Node.js 24 results do **not** prove a hosted Node.js 22 run for the current commit. The workflow can be manually dispatched after GitHub Actions is enabled by the repository administrator. The current `main` workflow already includes `npm test` along with type-checking and build. That workflow configuration is not evidence of a completed hosted CI run. **These tests have not been confirmed by a completed hosted run**, so activation, branch rules, API/browser acceptance checks, and a passing run at the final commit must still be checked before claiming CI is green.
 
-The interface calls its posting scores **role-screening heuristics** and **posting-based visa signals**. These percentages are deterministic ranking aids, not calibrated probabilities of interview, selection, or future visa sponsorship. A posting's language cannot establish that the employer will sponsor an individual applicant. Use the official posting and a recruiter confirmation for that decision. The application flow remains human-reviewed and does not claim completed submissions.
+Use the evidence fit score to rank postings. The API returns role alignment and sponsorship wording as categories. A mention of a visa alone leaves sponsorship unclear. Confirm eligibility, job availability, dates and qualifications before applying. Human review is required. Text comparisons cannot verify employment or detect every invented claim.
+
+Board requests use approved HTTPS hosts, reject redirects and cap each response at 5 MiB and eight seconds. Custom employer domains are excluded from live results. The request budget is shared within one server process and resets on restart. A shared deployment needs separate abuse controls. Browser storage and JSON exports contain unencrypted personal data. Deletion clears this app’s saved entries in the current browser. It cannot erase earlier exports.

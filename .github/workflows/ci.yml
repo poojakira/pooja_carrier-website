@@ -25,6 +25,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      - run: npm audit
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

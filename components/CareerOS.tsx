@@ -43,9 +43,8 @@ type LiveJob = {
   updatedAt?: string;
   description: string;
   fit: number;
-  roleChance: number;
+  roleAlignment: string;
   roleConfidence: "low" | "medium" | "high";
-  sponsorshipChance: number;
   sponsorshipLabel: string;
   sponsorshipConfidence: "low" | "medium" | "high";
   verdict: string;
@@ -70,15 +69,6 @@ function scoreTone(score: number) {
   return "low";
 }
 
-// Same thresholds as estimateRoleChance in lib/engine.ts. Shown as a label so
-// a heuristic is not read as a measured probability.
-function roleChanceLabel(percentage: number): string {
-  if (percentage >= 28) return "Very strong";
-  if (percentage >= 18) return "Strong";
-  if (percentage >= 9) return "Competitive";
-  return "Low";
-}
-
 export function CareerOS() {
   const [view, setView] = useState<View>("today");
   const [resume, setResume] = useState(demoResume);
@@ -95,7 +85,7 @@ export function CareerOS() {
   const [pdfGenerating, setPdfGenerating] = useState(false);
   const [pdfError, setPdfError] = useState("");
   const [tracker, setTracker] = useState<TrackedRole[]>([]);
-  const [profileName, setProfileName] = useState("Pooja Kiran");
+  const [profileName, setProfileName] = useState("Sample Candidate");
   const [target, setTarget] = useState("Security Engineer · AI Security · Application Security");
   const [roleFocus, setRoleFocus] = useState("Application Security Engineer");
   const [location, setLocation] = useState("United States");
@@ -144,6 +134,22 @@ export function CareerOS() {
       ? 0
       : Math.round(((pipelineCounts.interview + pipelineCounts.offer) / (pipelineCounts.applied + decided)) * 100);
   }, [pipelineCounts]);
+
+  const storageKeys = ["pcos-resume", "pcos-tracker", "pcos-profile", "pcos-audit"];
+  function exportLocalData() {
+    const entries = storageKeys.map(key => [key, localStorage.getItem(key)]);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(Object.fromEntries(entries), null, 2)], {type: "application/json"}));
+    link.download = "carrier-os-data.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  function deleteLocalData() {
+    if (!window.confirm("Delete the saved resume, profile, pipeline and history in this browser?")) return;
+    storageKeys.forEach(key => localStorage.removeItem(key));
+    window.location.reload();
+  }
 
   function persistResume(next: string) {
     setResume(next);
@@ -474,7 +480,7 @@ export function CareerOS() {
               </div>
               <span className="subtlePill">10,000-job scan capacity · human application gate</span>
             </div>
-            <div className="processSteps">
+            <div className="processSteps" role="region" aria-label="Workflow stages" tabIndex={0}>
               {processStages.map(([label, done, detail], index) => (
                 <div className={done ? "processStep done" : "processStep"} key={label}>
                   <span>{done ? "✓" : index + 1}</span>
@@ -490,7 +496,7 @@ export function CareerOS() {
                 <div>
                   <span className="eyebrow">Career command center</span>
                   <h1>Good evening, {profileName.split(" ")[0]}.</h1>
-                  <p>Spend your next hour where it has the highest chance of moving the search forward.</p>
+                  <p>Sample recommendations. Check each opening on the official employer board.</p>
                 </div>
                 <button className="button primary" onClick={() => setView("evaluate")}>+ Evaluate a role</button>
               </div>
@@ -503,7 +509,7 @@ export function CareerOS() {
                 </article>
                 <article className="metricCard">
                   <span>Strongest demo fit</span>
-                  <strong>94%</strong>
+                  <strong>94/100</strong>
                   <small>Application Security</small>
                 </article>
                 <article className="metricCard">
@@ -530,7 +536,7 @@ export function CareerOS() {
                   <button className="actionRow" onClick={() => setView("explore")}>
                     <span className="actionNumber">1</span>
                     <span><strong>Review the top-fit roles</strong><small>Four curated demo opportunities are ready.</small></span>
-                    <em>94%</em>
+                    <em>94/100</em>
                   </button>
                   <button className="actionRow" onClick={() => setView("resume")}>
                     <span className="actionNumber">2</span>
@@ -663,7 +669,7 @@ export function CareerOS() {
                   <div className="tweakScoreGrid">
                     <article className="metricCard"><span>Before fit</span><strong>{tweakResult.beforeScore}</strong><small>Job-language overlap</small></article>
                     <article className="metricCard accentMetric"><span>After fit</span><strong>{tweakResult.afterScore}</strong><small>Evidence-safe alignment</small></article>
-                    <article className="metricCard"><span>Evidence integrity</span><strong>{tweakResult.integrityScore}%</strong><small>No invented claims</small></article>
+                    <article className="metricCard"><span>Evidence integrity</span><strong>{tweakResult.integrityScore}%</strong><small>Compare every claim with the original</small></article>
                     <article className="metricCard"><span>Edits proposed</span><strong>{tweakResult.changes.length}</strong><small>Reviewable changes</small></article>
                   </div>
 
@@ -850,13 +856,13 @@ export function CareerOS() {
                   <div className="evaluationScoreGrid">
                     <article className="panel scoreSignal">
                       <span className="eyebrow">Evidence fit</span>
-                      <strong>{evaluation.score}%</strong>
+                      <strong>{evaluation.score}/100</strong>
                       <small>Resume ↔ role alignment</small>
                     </article>
-                    <article className="panel scoreSignal roleChanceSignal">
+                    <article className="panel scoreSignal roleSignal">
                       <span className="eyebrow">Role-screening heuristic</span>
-                      <strong>{evaluation.roleChance.label}</strong>
-                      <small>{evaluation.roleChance.confidence} confidence · not a hiring probability</small>
+                      <strong>{evaluation.roleAlignment.label}</strong>
+                      <small>{evaluation.roleAlignment.confidence} confidence · not a hiring probability</small>
                     </article>
                     <article className="panel scoreSignal sponsorSignal">
                       <span className="eyebrow">Sponsorship language in posting</span>
@@ -882,19 +888,19 @@ export function CareerOS() {
                   <article className="panel estimateExplain">
                     <div>
                       <span className="eyebrow">How these heuristics are calculated</span>
-                      <h2>Heuristic scores, not hiring probabilities.</h2>
+                      <h2>What the posting says</h2>
                     </div>
                     <div className="estimateColumns">
                       <div>
-                        <strong>Role heuristic factors</strong>
-                        {evaluation.roleChance.factors.map((factor) => <span key={factor}>• {factor}</span>)}
+                        <strong>Role alignment factors</strong>
+                        {evaluation.roleAlignment.factors.map((factor) => <span key={factor}>• {factor}</span>)}
                       </div>
                       <div>
                         <strong>Sponsorship basis</strong>
                         {evaluation.sponsorship.reasons.map((reason) => <span key={reason}>• {reason}</span>)}
                       </div>
                     </div>
-                    <p>{evaluation.roleChance.disclaimer} Employer sponsorship cannot be confirmed from posting language alone; verify it with the recruiting team.</p>
+                    <p>{evaluation.roleAlignment.disclaimer} Employer sponsorship cannot be confirmed from posting language alone; verify it with the recruiting team.</p>
                   </article>
 
                   <div className="threeCol">
@@ -963,7 +969,7 @@ export function CareerOS() {
                   <h1>Pull real employer jobs into your workspace.</h1>
                   <p>
                     Choose the role you want, then paste a supported public employer careers URL. Career OS fetches the live board,
-                    filters for your chosen role(s), ranks the results, shows role chance and sponsorship signal, and preserves the official apply link.
+                    filters for your chosen role(s), ranks the results, shows role alignment and sponsorship signal, and preserves the official apply link.
                   </p>
                 </div>
                 <span className="subtlePill">Live source · no paid feed required</span>
@@ -1006,7 +1012,7 @@ export function CareerOS() {
               <div className="filterBar">
                 <span>Live source first</span>
                 <span>High fit first</span>
-                <span>Role chance visible</span>
+                <span>Check posting dates before applying</span>
                 <span>Visa signal visible</span>
                 <span>Official apply link</span>
               </div>
@@ -1025,8 +1031,8 @@ export function CareerOS() {
                           {job.updatedAt && <span>Source timestamp: {new Date(job.updatedAt).toLocaleDateString()}</span>}
                         </div>
                         <div className="liveSignals">
-                          <span><b>{job.fit}%</b> fit</span>
-                          <span><b>{roleChanceLabel(job.roleChance)}</b> role heuristic · {job.roleConfidence}</span>
+                          <span><b>{job.fit}/100</b> fit</span>
+                          <span><b>{job.roleAlignment}</b> · {job.roleConfidence}</span>
                           <span><b>{job.sponsorshipLabel}</b> sponsorship language</span>
                         </div>
                       </div>
@@ -1044,7 +1050,7 @@ export function CareerOS() {
                 <>
                   <div className="demoDivider">
                     <span />
-                    <strong>Demo catalog fallback</strong>
+                    <strong>Sample jobs · illustrative only</strong>
                     <span />
                   </div>
                   <div className="jobList">
@@ -1060,7 +1066,7 @@ export function CareerOS() {
                           <div className="tagRow">{job.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
                         </div>
                         <div className="jobRight">
-                          <div className="fitBadge"><strong>{job.fit}%</strong><span>fit</span></div>
+                          <div className="fitBadge"><strong>{job.fit}/100</strong><span>fit</span></div>
                           <small>Sponsorship: {job.sponsor}</small>
                           <button className="button secondary small" onClick={() => saveDemoJob(job)}>
                             {tracker.some((item) => item.id === job.id) ? "In pipeline" : "Save role"}
@@ -1178,7 +1184,7 @@ export function CareerOS() {
                             <small>{item.company}</small>
                             <h3>{item.title}</h3>
                             <p>{item.location}</p>
-                            <div className="pipelineMeta"><span>{item.fit}% fit</span><span>{item.sponsor}</span></div>
+                            <div className="pipelineMeta"><span>{item.fit}/100 fit</span><span>{item.sponsor}</span></div>
                             <div className="reviewGate">
                               <span className={item.reviewed ? "gateDone" : "gatePending"}>{item.reviewed ? "Reviewed" : "Review required"}</span>
                               {!item.reviewed && <button type="button" onClick={() => markReviewed(item.id)}>Mark reviewed</button>}
@@ -1358,6 +1364,10 @@ export function CareerOS() {
                     <span className="switch on"><i /></span>
                   </div>
                   <button className="button primary" onClick={saveProfile}>Save profile</button>
+                  <p>Saved data stays in this browser without encryption. Analysis and PDF requests send text to the app server. Review dates, employers and every claim before applying.</p>
+                  <p>Exports contain personal information. Store downloads securely and delete copies separately.</p>
+                  <button className="button secondary" onClick={exportLocalData}>Export saved data</button>
+                  <button className="button secondary" onClick={deleteLocalData}>Delete saved data</button>
                 </article>
 
                 <aside className="panel profilePreview">

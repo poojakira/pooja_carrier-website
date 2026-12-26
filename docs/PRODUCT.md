@@ -33,23 +33,23 @@ Job seekers apply to many roles with a generic resume, cannot tell quickly which
 
 - **Problem:** the UI showed "88%" for sponsorship and "N%" for role chance. Both come from fixed rules.
   - Sponsorship is a regex match on posting text that returns 2, 32, 42, 62 or 88.
-  - Role chance is a capped formula on keyword overlap.
+  - The earlier role chance used a capped formula on keyword overlap.
 - **Risk:** a percentage reads as a measured probability. A candidate who needs a visa could rely on "88%" as a statement about the employer, when it only means the posting contains words like "we will sponsor".
 - **Options considered:**
   - Keep percentages with more disclaimers.
   - Show categories with their basis.
   - Remove the signals entirely.
-- **Decision:** show the category, for example "Explicitly sponsors" or "Hard blocker" for sponsorship, and "Competitive" or "Strong" for role fit. Add the confidence level and the note "from posting text only" or "not a hiring probability". Keep the numeric fields in the API and engine for sorting, so existing behavior and tests are unchanged.
+- The current workflow reports sponsorship wording and role alignment separately. It ranks by evidence fit. Numeric chance fields were removed from API responses.
 - **Trade-off:**
   - Lost: coarser display, and two roles in the same band look the same.
   - Gained: the display no longer claims a precision the rules don't have.
-- **Validation:** new tests confirm that sponsorship is always posting-based and maps to five categories, and that the role heuristic stays between 1 and 45 and always carries a disclaimer.
+- Tests cover conflicting restrictions, ambiguous wording, unsupported employer changes and alignment independent of authorization.
 
 ### PD-2 (historical, October 2026) · Block invented numbers in tailored resumes
 The ATS check compares numbers in the tailored resume with the original and blocks new ones (`tests/engine.test.mjs`, "ATS evidence gate blocks newly fabricated numerical achievements").
 
 ### PD-3 (historical) · Never submit on the user's behalf
-All job-board calls are read-only GETs; "View official job" links to the employer's posting.
+The adapters only retrieve postings, including Workday searches via POST. "View official job" links to the employer's posting.
 
 ## Competitive alternatives
 
@@ -68,7 +68,7 @@ All job-board calls are read-only GETs; "View official job" links to the employe
 
 | Measure | Why |
 | --- | --- |
-| Share of "Hard blocker" postings a user would otherwise have applied to | Time saved on roles that exclude them |
+| Share of restrictive postings a user would otherwise have applied to | Time saved on roles that exclude them |
 | Tailored resumes blocked by the evidence gate, then corrected | Integrity check is working |
 | Applications that reach interview, per fit band | Whether fit bands carry signal (needs many users) |
 
