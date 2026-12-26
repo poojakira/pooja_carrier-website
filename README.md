@@ -6,6 +6,8 @@ Carrier OS is a human-in-the-loop **career-operations prototype** for evaluating
 
 **Verification boundary:** Node.js type-check/build and the new deterministic scoring regression suite are separate gates. A passing unit test is not proof of live job-board accuracy, visa sponsorship eligibility, 10,000-job production throughput, secure multi-user operation, or candidate hiring outcomes. No user adoption or customer deployment is claimed.
 
+**Product brief:** [docs/PRODUCT.md](docs/PRODUCT.md) covers personas, the user journey, product decisions (including why sponsorship and role signals are shown as categories, not percentages), alternatives and limitations.
+
 The repository was rebuilt from scratch in October 2026. The product direction combines two useful ideas:
 
 - the polished, applicant-facing workflow visible in Aspirely: resume readiness, application kits, a persistent career workspace, and explicit user control before anything is sent;

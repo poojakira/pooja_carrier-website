@@ -50,7 +50,7 @@ export default function Home() {
             <div className="windowBar">
               <div className="windowDots"><span /><span /><span /></div>
               <span>Career command center</span>
-              <span className="livePill">Live</span>
+              <span className="livePill">Sample</span>
             </div>
             <div className="productBody">
               <aside className="miniSidebar">

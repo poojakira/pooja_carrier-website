@@ -70,6 +70,15 @@ function scoreTone(score: number) {
   return "low";
 }
 
+// Same thresholds as estimateRoleChance in lib/engine.ts. Shown as a label so
+// a heuristic is not read as a measured probability.
+function roleChanceLabel(percentage: number): string {
+  if (percentage >= 28) return "Very strong";
+  if (percentage >= 18) return "Strong";
+  if (percentage >= 9) return "Competitive";
+  return "Low";
+}
+
 export function CareerOS() {
   const [view, setView] = useState<View>("today");
   const [resume, setResume] = useState(demoResume);
@@ -846,13 +855,13 @@ export function CareerOS() {
                     </article>
                     <article className="panel scoreSignal roleChanceSignal">
                       <span className="eyebrow">Role-screening heuristic</span>
-                      <strong>{evaluation.roleChance.percentage}%</strong>
-                      <small>{evaluation.roleChance.label} · {evaluation.roleChance.confidence} confidence</small>
+                      <strong>{evaluation.roleChance.label}</strong>
+                      <small>{evaluation.roleChance.confidence} confidence · not a hiring probability</small>
                     </article>
                     <article className="panel scoreSignal sponsorSignal">
-                      <span className="eyebrow">Posting-based visa signal</span>
-                      <strong>{evaluation.sponsorship.percentage}%</strong>
-                      <small>{evaluation.sponsorship.label} · posting-based</small>
+                      <span className="eyebrow">Sponsorship language in posting</span>
+                      <strong>{evaluation.sponsorship.label}</strong>
+                      <small>{evaluation.sponsorship.confidence} confidence · from posting text only</small>
                     </article>
                   </div>
 
@@ -1017,8 +1026,8 @@ export function CareerOS() {
                         </div>
                         <div className="liveSignals">
                           <span><b>{job.fit}%</b> fit</span>
-                          <span><b>{job.roleChance}%</b> role heuristic · {job.roleConfidence}</span>
-                          <span><b>{job.sponsorshipChance}%</b> visa signal · {job.sponsorshipLabel}</span>
+                          <span><b>{roleChanceLabel(job.roleChance)}</b> role heuristic · {job.roleConfidence}</span>
+                          <span><b>{job.sponsorshipLabel}</b> sponsorship language</span>
                         </div>
                       </div>
                       <div className="jobRight">

@@ -56,3 +56,27 @@ test("readiness evaluation stays bounded and signals missing sections", () => {
   assert.ok(result.score >= 0 && result.score <= 100);
   assert.ok(result.fixes.some((fix) => /education/i.test(fix)));
 });
+
+test("role heuristic is capped and always carries a label and disclaimer", () => {
+  const job = "Security Engineer. Python, IAM and API security required. You will build tools for the team.";
+  const result = evaluateRole(resume + "\nPython IAM API security tools team", job, false);
+  assert.ok(result.roleChance.percentage >= 1 && result.roleChance.percentage <= 45);
+  assert.ok(["Low", "Competitive", "Strong", "Very strong"].includes(result.roleChance.label));
+  assert.match(result.roleChance.disclaimer, /not an observed recruiter probability/i);
+});
+
+test("sponsorship assessment is a posting-language category, never a company fact", () => {
+  const labels = new Set();
+  for (const jd of [
+    "No visa sponsorship.",
+    "We will sponsor employment visas.",
+    "Sponsorship may be considered.",
+    "Work authorization details discussed later.",
+    "Python required."
+  ]) {
+    const s = evaluateRole(resume, jd, true).sponsorship;
+    assert.equal(s.basis, "posting");
+    labels.add(s.label);
+  }
+  assert.deepEqual([...labels].sort(), ["Explicitly sponsors", "Hard blocker", "Likely", "Possible", "Unclear"]);
+});
