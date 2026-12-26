@@ -137,7 +137,14 @@ function evidenceIntegrity(sourceResume: string, tailoredResume: string) {
   const sourceFacts = extractFacts(sourceResume);
   const tailoredFacts = extractFacts(tailoredResume);
   const missing = sourceFacts.filter((fact) => !tailoredResume.includes(fact));
-  const novel = tailoredFacts.filter((fact) => !sourceResume.includes(fact));
+  const novel = tailoredFacts.filter((fact) => !sourceFacts.includes(fact));
+  // Drafting may reorder bullet points. A change to a role, employer or date
+  // outside the bullets must be made in the source and reviewed again.
+  const headers = (text: string) => text.split(/\r?\n/).map(line => line.trim())
+    .filter(line => line && !/^[•*-]\s*/.test(line)).join("\n");
+  if (headers(sourceResume) !== headers(tailoredResume)) novel.push("Changed source heading or employment details");
+  const dates = (text: string) => [...text.matchAll(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?:19|20)\d{2}\b/gi)].map(m => m[0]).sort();
+  if (JSON.stringify(dates(sourceResume)) !== JSON.stringify(dates(tailoredResume))) novel.push("Changed dates");
   const preserved = sourceFacts.filter((fact) => tailoredResume.includes(fact));
   const preservation = sourceFacts.length ? preserved.length / sourceFacts.length : 1;
   const score = clamp(100 - missing.length * 6 - novel.length * 20 - (1 - preservation) * 18);

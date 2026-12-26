@@ -50,7 +50,7 @@ export default function Home() {
             <div className="windowBar">
               <div className="windowDots"><span /><span /><span /></div>
               <span>Career command center</span>
-              <span className="livePill">Live</span>
+              <span className="livePill">Sample</span>
             </div>
             <div className="productBody">
               <aside className="miniSidebar">
@@ -67,12 +67,12 @@ export default function Home() {
                 </div>
                 <div className="miniStats">
                   <div><small>Readiness</small><b>86</b><i>Strong baseline</i></div>
-                  <div><small>Best fit</small><b>94%</b><i>Application Security</i></div>
+                  <div><small>Best fit</small><b>94/100</b><i>Application Security</i></div>
                   <div><small>Pipeline</small><b>12</b><i>4 active</i></div>
                 </div>
                 <div className="miniPanel">
                   <div className="miniPanelHead"><strong>Today</strong><span>3 high-value actions</span></div>
-                  <div className="miniTask"><em>1</em><span><b>Review top match</b><small>Application Security Engineer · Phoenix</small></span><strong>94%</strong></div>
+                  <div className="miniTask"><em>1</em><span><b>Review top match</b><small>Application Security Engineer · Phoenix</small></span><strong>94/100</strong></div>
                   <div className="miniTask"><em>2</em><span><b>Strengthen resume impact</b><small>3 bullets need measurable outcomes</small></span><strong>Fix</strong></div>
                   <div className="miniTask"><em>3</em><span><b>Interview story bank</b><small>Prepare one identity-security story</small></span><strong>Prep</strong></div>
                 </div>
