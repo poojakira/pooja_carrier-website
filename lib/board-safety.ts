@@ -147,3 +147,17 @@ export async function readLiveBoardRequest(request: Request) {
     maxJobs: typeof body.maxJobs === "number" ? body.maxJobs : 100
   };
 }
+
+// Treat saved roles as untrusted input. A prior review is scoped to one session.
+export function restoredApplication(value: unknown, source: unknown, boardHost: unknown) {
+  if (typeof value !== "string" || typeof source !== "string") return undefined;
+  try {
+    const provider = source.toLowerCase();
+    if (provider === "workday" && (typeof boardHost !== "string" || !workday.test(boardHost))) return undefined;
+    const link = new URL(value);
+    const board = provider === "workday" ? new URL("https://" + boardHost) : link;
+    return safeApply(value, provider, board) ? link.href : undefined;
+  } catch {
+    return undefined;
+  }
+}

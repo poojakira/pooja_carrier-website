@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSafeBoard, safeApply, fetchJson, requestBudget, readLiveBoardRequest } from "../lib/board-safety.ts";
+import { restoredApplication, isSafeBoard, safeApply, fetchJson, requestBudget, readLiveBoardRequest } from "../lib/board-safety.ts";
 
 test("only approved HTTPS boards and provider links are accepted", () => {
   const board = new URL("https://example.wd5.myworkdayjobs.com/Careers");
@@ -68,4 +68,17 @@ test("live board input is bounded before parsing or fetching", async () => {
   await assert.rejects(readLiveBoardRequest(streamed), error => error.status === 413);
   const malformed = new Request(url, { method: "POST", body: new Uint8Array([0xff]) });
   await assert.rejects(readLiveBoardRequest(malformed), error => error.status === 400);
+});
+
+test("saved application links require a provider and the original Workday host", () => {
+  const host = "example.wd5.myworkdayjobs.com";
+  const good = "https://" + host + "/job/synthetic";
+  assert.equal(restoredApplication(good, "Workday", host), good);
+  for (const [link, source, original] of [
+    [good, "Workday", "other.wd5.myworkdayjobs.com"],
+    [good, "Workday", undefined],
+    ["https://jobs.lever.co.invalid/a", "Lever"],
+    ["https://jobs.lever.co/a", "Sample"],
+    ["javascript:void(0)", "Lever"]
+  ]) assert.equal(restoredApplication(link, source, original), undefined);
 });

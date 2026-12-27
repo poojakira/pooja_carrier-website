@@ -1,5 +1,6 @@
 "use client";
 
+import { restoredApplication } from "@/lib/board-safety";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { atsReadiness, type Evaluation } from "@/lib/engine";
@@ -18,6 +19,8 @@ type TrackedRole = {
   sponsor: string;
   applyUrl?: string;
   source?: string;
+  boardHost?: string;
+  fetchedAt?: string;
   reviewed?: boolean;
 };
 
@@ -104,15 +107,47 @@ export function CareerOS() {
     const storedProfile = localStorage.getItem("pcos-profile");
     const storedAudit = localStorage.getItem("pcos-audit");
     if (storedResume) setResume(storedResume);
-    if (storedTracker) setTracker(JSON.parse(storedTracker) as TrackedRole[]);
-    if (storedAudit) setAudit(JSON.parse(storedAudit) as AuditEntry[]);
+    if (storedTracker) {
+      try {
+        const rows: unknown = JSON.parse(storedTracker);
+        if (Array.isArray(rows)) {
+          setTracker(rows.filter(row => row && typeof row.id === "string" &&
+            typeof row.title === "string" && typeof row.company === "string" &&
+            typeof row.location === "string" && typeof row.fit === "number" &&
+            typeof row.sponsor === "string").map(row => ({
+              ...row,
+              source: typeof row.source === "string" ? row.source : undefined,
+              applyUrl: restoredApplication(row.applyUrl, row.source, row.boardHost),
+              sponsor: row.sponsor.includes("%") ? "Sponsorship unclear" : row.sponsor,
+              reviewed: false
+          })));
+        }
+      } catch {
+        setSavedFlash("Saved pipeline could not be read. Export or delete it in Profile.");
+      }
+    }
+    try {
+      const entries: unknown = JSON.parse(storedAudit || "[]");
+      if (Array.isArray(entries)) {
+        setAudit(entries.filter(entry => entry && ["id", "at", "roleId", "role", "company", "action", "detail"]
+          .every(key => typeof entry[key] === "string")));
+      }
+    } catch {
+      setSavedFlash("Saved history could not be read. Export or delete it in Profile.");
+    }
     if (storedProfile) {
-      const profile = JSON.parse(storedProfile) as { name?: string; target?: string; roleFocus?: string; location?: string; workAuthMode?: "future-sponsorship" | "no-sponsorship-needed" | "unknown" };
-      if (profile.name) setProfileName(profile.name);
-      if (profile.target) setTarget(profile.target);
-      if (profile.roleFocus) setRoleFocus(profile.roleFocus);
-      if (profile.location) setLocation(profile.location);
-      if (profile.workAuthMode) setWorkAuthMode(profile.workAuthMode);
+      try {
+        const profile = JSON.parse(storedProfile);
+        if (typeof profile?.name === "string") setProfileName(profile.name);
+        if (typeof profile?.target === "string") setTarget(profile.target);
+        if (typeof profile?.roleFocus === "string") setRoleFocus(profile.roleFocus);
+        if (typeof profile?.location === "string") setLocation(profile.location);
+        if (["future-sponsorship", "no-sponsorship-needed", "unknown"].includes(profile?.workAuthMode)) {
+          setWorkAuthMode(profile.workAuthMode);
+        }
+      } catch {
+        setSavedFlash("Saved profile could not be read. Export or delete it in Profile.");
+      }
     }
   }, []);
 
@@ -206,6 +241,8 @@ export function CareerOS() {
       sponsor: job.sponsorshipLabel,
       applyUrl: job.applyUrl,
       source: job.sourceLabel,
+      boardHost: new URL(job.applyUrl).hostname,
+      fetchedAt: liveFetchedAt,
       reviewed: false
     };
     persistTracker([...tracker, role]);
@@ -236,7 +273,7 @@ export function CareerOS() {
         return;
       }
       setLiveJobs(data.jobs || []);
-      setLiveFetchedAt(data.fetchedAt || new Date().toISOString());
+      setLiveFetchedAt(data.fetchedAt || "");
     } catch {
       setLiveJobs([]);
       setLiveError("Live board request failed.");
@@ -259,6 +296,7 @@ export function CareerOS() {
       fit: job.fit,
       status: "Saved",
       sponsor: job.sponsor,
+      source: "Sample",
       reviewed: false
     };
     persistTracker([...tracker, role]);
@@ -408,7 +446,7 @@ export function CareerOS() {
   const processStages = [
     ["Resume", resume.trim().length >= 80, "Master evidence loaded"],
     ["Understood", Boolean(roleFocus.trim()), roleFocus || "Choose a target role"],
-    ["Matched", Boolean(evaluation || liveJobs.length), evaluation ? evaluation.score + "% fit evaluated" : liveJobs.length ? liveJobs.length + " live matches" : "Run matching"],
+    ["Matched", Boolean(evaluation || liveJobs.length), evaluation ? evaluation.score + "/100 text match" : liveJobs.length ? liveJobs.length + " live matches" : "Run matching"],
     ["Tailored", Boolean(tweakResult?.rewrittenResume), tweakResult ? "Tailored draft created" : "Tailor a selected job"],
     ["ATS Recheck", Boolean(atsRecheck), atsRecheck ? atsRecheck.verdict + " · " + atsRecheck.overallScore + "/100" : "Robot scan pending"],
     ["PDF Ready", Boolean(atsRecheck?.pass && pdfReady), atsRecheck?.pass ? "Unlocked after server recheck" : "Locked until ATS pass"],
@@ -1181,7 +1219,8 @@ export function CareerOS() {
                       <div className="columnStack">
                         {tracker.filter((item) => item.status === status).map((item) => (
                           <article className="pipelineCard" key={item.id}>
-                            <small>{item.company}</small>
+                            <small>{item.company} · {item.source === "Sample" ? "Sample role" : item.applyUrl ? item.source + " posting" : "Source unverified"}</small>
+                            {item.applyUrl && item.fetchedAt && <p>Fetched {new Date(item.fetchedAt).toLocaleString()}</p>}
                             <h3>{item.title}</h3>
                             <p>{item.location}</p>
                             <div className="pipelineMeta"><span>{item.fit}/100 fit</span><span>{item.sponsor}</span></div>
