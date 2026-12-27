@@ -79,3 +79,69 @@ export function requestBudget(limit: number, period: number) {
 
 export const acceptBoardRequest = requestBudget(12, 60_000);
 const acceptOutbound = requestBudget(160, 60_000);
+
+const maxLiveRequestBytes = 1024 * 1024;
+
+export class BoardInputError extends Error {
+  constructor(message: string, readonly status = 400) {
+    super(message);
+  }
+}
+
+export async function readLiveBoardRequest(request: Request) {
+  const claimed = request.headers.get("content-length");
+  if (claimed !== null) {
+    if (!/^\d+$/.test(claimed)) throw new BoardInputError("Invalid Content-Length.");
+    if (Number(claimed) > maxLiveRequestBytes) {
+      throw new BoardInputError("Live request exceeds 1 MiB.", 413);
+    }
+  }
+  if (!request.body) throw new BoardInputError("JSON body required.");
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let text = "";
+  let parsed: unknown;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxLiveRequestBytes) {
+        throw new BoardInputError("Live request exceeds 1 MiB.", 413);
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    parsed = JSON.parse(text + decoder.decode()) as unknown;
+  } catch (error) {
+    void reader.cancel().catch(() => undefined);
+    if (error instanceof BoardInputError) throw error;
+    throw new BoardInputError("Invalid JSON body.");
+  } finally {
+    reader.releaseLock();
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new BoardInputError("JSON object required.");
+  }
+  const body = parsed as Record<string, unknown>;
+  if (
+    typeof body.source !== "string" || typeof body.resume !== "string" ||
+    (body.roleQuery !== undefined && typeof body.roleQuery !== "string") ||
+    (body.needsSponsorship !== undefined && typeof body.needsSponsorship !== "boolean") ||
+    (body.maxJobs !== undefined && (
+      typeof body.maxJobs !== "number" || !Number.isSafeInteger(body.maxJobs) ||
+      body.maxJobs < 1 || body.maxJobs > 100
+    ))
+  ) throw new BoardInputError("Invalid live request fields.");
+  const source = body.source.trim();
+  const resume = body.resume.trim();
+  const roleQuery = typeof body.roleQuery === "string" ? body.roleQuery.trim() : "";
+  if (!source || source.length > 2048 || resume.length < 80 || resume.length > 100000 || roleQuery.length > 500) {
+    throw new BoardInputError("Add a supported job-board URL and a fuller resume first.");
+  }
+  return {
+    source, resume, roleQuery,
+    needsSponsorship: body.needsSponsorship === true,
+    maxJobs: typeof body.maxJobs === "number" ? body.maxJobs : 100
+  };
+}

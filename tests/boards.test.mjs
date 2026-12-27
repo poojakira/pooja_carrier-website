@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSafeBoard, safeApply, fetchJson, requestBudget } from "../lib/board-safety.ts";
+import { isSafeBoard, safeApply, fetchJson, requestBudget, readLiveBoardRequest } from "../lib/board-safety.ts";
 
 test("only approved HTTPS boards and provider links are accepted", () => {
   const board = new URL("https://example.wd5.myworkdayjobs.com/Careers");
@@ -40,4 +40,32 @@ test("the board request limit holds until the window expires", () => {
   assert.ok(accept(1001));
   assert.equal(accept(1999), false);
   assert.ok(accept(2000));
+});
+
+test("live board input is bounded before parsing or fetching", async () => {
+  const url = "https://example.test/live";
+  const data = { source: "https://jobs.lever.co/example", resume: "x".repeat(100) };
+  const valid = new Request(url, { method: "POST", body: JSON.stringify(data) });
+  assert.deepEqual(await readLiveBoardRequest(valid), {
+    ...data, roleQuery: "", needsSponsorship: false, maxJobs: 100
+  });
+  for (const extra of [{ maxJobs: -1 }, { maxJobs: 101 }, { maxJobs: 1.5 },
+    { needsSponsorship: "false" }, { source: [] }, { roleQuery: {} }]) {
+    const bad = new Request(url, { method: "POST", body: JSON.stringify({ ...data, ...extra }) });
+    await assert.rejects(readLiveBoardRequest(bad), error => error.status === 400);
+  }
+  const tooLarge = new Request(url, {
+    method: "POST", body: "{}", headers: { "content-length": "1048577" }
+  });
+  await assert.rejects(readLiveBoardRequest(tooLarge), error => error.status === 413);
+  const streamed = new Request(url, {
+    method: "POST", duplex: "half",
+    body: new ReadableStream({ start(controller) {
+      controller.enqueue(new Uint8Array(1048577));
+      controller.close();
+    } })
+  });
+  await assert.rejects(readLiveBoardRequest(streamed), error => error.status === 413);
+  const malformed = new Request(url, { method: "POST", body: new Uint8Array([0xff]) });
+  await assert.rejects(readLiveBoardRequest(malformed), error => error.status === 400);
 });
