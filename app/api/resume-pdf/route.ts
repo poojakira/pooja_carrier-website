@@ -1,3 +1,4 @@
+import { BoardInputError, readResumeRequest } from "@/lib/board-safety";
 import { NextResponse } from "next/server";
 import PDFDocument from "pdfkit";
 import { runAtsRobot } from "@/lib/ats-robot";
@@ -10,12 +11,7 @@ function safeFilePart(value: string) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as {
-      sourceResume?: string;
-      tailoredResume?: string;
-      jd?: string;
-      filename?: string;
-    };
+    const body = await readResumeRequest(request);
 
     const sourceResume = body.sourceResume?.trim() || "";
     const tailoredResume = body.tailoredResume?.trim() || "";
@@ -98,7 +94,10 @@ export async function POST(request: Request) {
         "cache-control": "no-store"
       }
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof BoardInputError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     return NextResponse.json({ error: "Could not generate the ATS-gated PDF." }, { status: 500 });
   }
 }

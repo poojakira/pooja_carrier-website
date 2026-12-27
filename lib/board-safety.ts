@@ -80,7 +80,7 @@ export function requestBudget(limit: number, period: number) {
 export const acceptBoardRequest = requestBudget(12, 60_000);
 const acceptOutbound = requestBudget(160, 60_000);
 
-const maxLiveRequestBytes = 1024 * 1024;
+const maxRequestBytes = 1024 * 1024;
 
 export class BoardInputError extends Error {
   readonly status: number;
@@ -90,12 +90,12 @@ export class BoardInputError extends Error {
   }
 }
 
-export async function readLiveBoardRequest(request: Request) {
+async function readObject(request: Request) {
   const claimed = request.headers.get("content-length");
   if (claimed !== null) {
     if (!/^\d+$/.test(claimed)) throw new BoardInputError("Invalid Content-Length.");
-    if (Number(claimed) > maxLiveRequestBytes) {
-      throw new BoardInputError("Live request exceeds 1 MiB.", 413);
+    if (Number(claimed) > maxRequestBytes) {
+      throw new BoardInputError("Request exceeds 1 MiB.", 413);
     }
   }
   if (!request.body) throw new BoardInputError("JSON body required.");
@@ -109,8 +109,8 @@ export async function readLiveBoardRequest(request: Request) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > maxLiveRequestBytes) {
-        throw new BoardInputError("Live request exceeds 1 MiB.", 413);
+      if (size > maxRequestBytes) {
+        throw new BoardInputError("Request exceeds 1 MiB.", 413);
       }
       text += decoder.decode(value, { stream: true });
     }
@@ -125,7 +125,35 @@ export async function readLiveBoardRequest(request: Request) {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new BoardInputError("JSON object required.");
   }
-  const body = parsed as Record<string, unknown>;
+  return parsed as Record<string, unknown>;
+}
+
+export async function readResumeRequest(request: Request) {
+  const body = await readObject(request);
+  function text(key: string, max = 100000) {
+    const value = body[key];
+    if (value === undefined) return undefined;
+    if (typeof value !== "string") throw new BoardInputError("Expected a text field.");
+    if (value.length > max) throw new BoardInputError("Text field too long.", 413);
+    return value;
+  }
+  const { mode, needsSponsorship } = body;
+  if (mode !== undefined && mode !== "balanced" && mode !== "ats" &&
+      mode !== "concise" && mode !== "impact") {
+    throw new BoardInputError("Invalid tailoring mode.");
+  }
+  if (needsSponsorship !== undefined && typeof needsSponsorship !== "boolean") {
+    throw new BoardInputError("Expected a sponsorship preference flag.");
+  }
+  return {
+    resume: text("resume"), jd: text("jd"), sourceResume: text("sourceResume"),
+    tailoredResume: text("tailoredResume"), filename: text("filename", 255),
+    mode, needsSponsorship
+  } as const;
+}
+
+export async function readLiveBoardRequest(request: Request) {
+  const body = await readObject(request);
   if (
     typeof body.source !== "string" || typeof body.resume !== "string" ||
     (body.roleQuery !== undefined && typeof body.roleQuery !== "string") ||

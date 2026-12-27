@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { restoredApplication, isSafeBoard, safeApply, fetchJson, requestBudget, readLiveBoardRequest } from "../lib/board-safety.ts";
+import { readResumeRequest, restoredApplication, isSafeBoard, safeApply, fetchJson, requestBudget, readLiveBoardRequest } from "../lib/board-safety.ts";
 
 test("only approved HTTPS boards and provider links are accepted", () => {
   const board = new URL("https://example.wd5.myworkdayjobs.com/Careers");
@@ -81,4 +81,28 @@ test("saved application links require a provider and the original Workday host",
     ["https://jobs.lever.co/a", "Sample"],
     ["javascript:void(0)", "Lever"]
   ]) assert.equal(restoredApplication(link, source, original), undefined);
+});
+
+test("resume and evaluation routes bound JSON and validate fields before scoring", async () => {
+  const make = body => new Request("https://example.test/fixture", { method: "POST", body });
+  const valid = { resume: "synthetic", jd: "test", mode: "ats", needsSponsorship: false };
+  const accepted = await readResumeRequest(make(JSON.stringify(valid)));
+  assert.equal(accepted.mode, "ats");
+  assert.equal(accepted.needsSponsorship, false);
+  for (const record of [{ sourceResume: 42 }, { jd: [] }, { filename: null },
+    { mode: "admin" }, { needsSponsorship: "false" }]) {
+    await assert.rejects(readResumeRequest(make(JSON.stringify(record))), e => e.status === 400);
+  }
+  await assert.rejects(readResumeRequest(make(new Uint8Array([0xff]))), e => e.status === 400);
+  for (const field of ["resume", "jd", "sourceResume", "tailoredResume", "filename"]) {
+    const record = { [field]: "x".repeat(field === "filename" ? 256 : 100001) };
+    await assert.rejects(readResumeRequest(make(JSON.stringify(record))), e => e.status === 413);
+  }
+  const stream = new ReadableStream({ start(controller) {
+    controller.enqueue(new Uint8Array(524288));
+    controller.enqueue(new Uint8Array(524289));
+    controller.close();
+  } });
+  const request = new Request("https://example.test/fixture", { method: "POST", duplex: "half", body: stream });
+  await assert.rejects(readResumeRequest(request), e => e.status === 413);
 });

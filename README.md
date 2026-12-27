@@ -131,4 +131,6 @@ GitHub Actions was reported disabled in the repository's October 9 verification 
 
 Use the evidence fit score to rank postings. The API returns role alignment and sponsorship wording as categories. A mention of a visa alone leaves sponsorship unclear. Confirm eligibility, job availability, dates and qualifications before applying. Human review is required. Text comparisons cannot verify employment or detect every invented claim.
 
+Evaluation, tailoring, ATS recheck and PDF requests accept JSON objects up to 1 MiB. Each résumé or job description is limited to 100,000 UTF-16 code units, and the suggested filename to 255. Batch imports have separate limits.
+
 Board requests use approved HTTPS hosts, reject redirects and cap each response at 5 MiB and eight seconds. Custom employer domains are excluded from live results. The request budget is shared within one server process and resets on restart. A shared deployment needs separate abuse controls. Browser storage and JSON exports contain unencrypted personal data. Deletion clears this app’s saved entries in the current browser. It cannot erase earlier exports.
