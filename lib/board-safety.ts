@@ -83,8 +83,10 @@ const acceptOutbound = requestBudget(160, 60_000);
 const maxLiveRequestBytes = 1024 * 1024;
 
 export class BoardInputError extends Error {
-  constructor(message: string, readonly status = 400) {
+  readonly status: number;
+  constructor(message: string, status = 400) {
     super(message);
+    this.status = status;
   }
 }
 
