@@ -14,6 +14,8 @@
 
 This single-user prototype combines browser storage with server-side processing. Try the sample data first. Sponsorship and alignment labels are uncalibrated rules. No adoption, hiring benefit or production capacity has been established.
 
+![Is this role worth preparing for?](docs/journey.svg)
+
 ## Product rules
 
 1. Human review before send.

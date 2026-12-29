@@ -2,7 +2,7 @@
 
 import { restoredApplication } from "@/lib/board-safety";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { atsReadiness, type Evaluation } from "@/lib/engine";
 import { demoJob, demoJobs, demoResume, starterStories } from "@/lib/demo";
 
@@ -186,7 +186,30 @@ export function CareerOS() {
     window.location.reload();
   }
 
+  // A delayed response must never release a PDF for edited source material.
+  const draftRevision = useRef(0);
+
+  function invalidateDraft() {
+    draftRevision.current += 1;
+    setTweakResult(null);
+    setAtsRecheck(null);
+    setPdfReady(false);
+    setPdfError("");
+  }
+
+  function changePosting(next: string) {
+    if (next !== jd) {
+      invalidateDraft();
+      setEvaluation(null);
+      setJd(next);
+    }
+  }
+
   function persistResume(next: string) {
+    if (next !== resume) {
+      invalidateDraft();
+      setEvaluation(null);
+    }
     setResume(next);
     localStorage.setItem("pcos-resume", next);
   }
@@ -329,6 +352,8 @@ export function CareerOS() {
   }
 
   async function runTweaker() {
+    invalidateDraft();
+    const revision = draftRevision.current;
     setTweaking(true);
     setTweakSourceResume(resume);
     setAtsRecheck(null);
@@ -341,7 +366,7 @@ export function CareerOS() {
         body: JSON.stringify({ resume, jd, mode: tweakMode })
       });
       const data = await response.json();
-      if (data.result) setTweakResult(data.result);
+      if (revision === draftRevision.current && data.result) setTweakResult(data.result);
     } finally {
       setTweaking(false);
     }
@@ -349,6 +374,8 @@ export function CareerOS() {
 
   async function runAtsRecheck() {
     if (!tweakResult?.rewrittenResume) return;
+    const revision = ++draftRevision.current;
+    setAtsRecheck(null);
     setAtsChecking(true);
     setPdfReady(false);
     setPdfError("");
@@ -363,7 +390,7 @@ export function CareerOS() {
         })
       });
       const data = await response.json();
-      if (data.recheck) {
+      if (revision === draftRevision.current && data.recheck) {
         setAtsRecheck(data.recheck);
         setPdfReady(false);
       }
@@ -374,6 +401,7 @@ export function CareerOS() {
 
   async function generatePdf() {
     if (!tweakResult?.rewrittenResume || !atsRecheck?.pass) return;
+    const revision = draftRevision.current;
     setPdfGenerating(true);
     setPdfError("");
     try {
@@ -389,12 +417,14 @@ export function CareerOS() {
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
+        if (revision !== draftRevision.current) return;
         if (data.recheck) setAtsRecheck(data.recheck);
         setPdfReady(false);
         setPdfError(data.error || "PDF generation was blocked.");
         return;
       }
       const blob = await response.blob();
+      if (revision !== draftRevision.current) return;
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -423,6 +453,7 @@ export function CareerOS() {
   }
 
   async function runEvaluation() {
+    const revision = draftRevision.current;
     setEvaluating(true);
     try {
       const response = await fetch("/api/evaluate", {
@@ -431,7 +462,7 @@ export function CareerOS() {
         body: JSON.stringify({ resume, jd, needsSponsorship: workAuthMode === "future-sponsorship" })
       });
       const data = (await response.json()) as { evaluation?: Evaluation; error?: string };
-      if (data.evaluation) setEvaluation(data.evaluation);
+      if (revision === draftRevision.current && data.evaluation) setEvaluation(data.evaluation);
     } finally {
       setEvaluating(false);
     }
@@ -686,9 +717,9 @@ export function CareerOS() {
                       <span className="eyebrow">Target job</span>
                       <h2>What the role actually asks for</h2>
                     </div>
-                    <button className="button ghost small" onClick={() => setJd(demoJob)}>Load demo</button>
+                    <button className="button ghost small" onClick={() => changePosting(demoJob)}>Load demo</button>
                   </div>
-                  <textarea className="tweakEditor" value={jd} onChange={(event) => setJd(event.target.value)} />
+                  <textarea className="tweakEditor" value={jd} onChange={(event) => changePosting(event.target.value)} />
                 </article>
               </div>
 
@@ -698,7 +729,7 @@ export function CareerOS() {
                   <span>Numbers, employers, dates, technologies, and achievements are never invented.</span>
                 </div>
                 <button className="button primary" onClick={runTweaker} disabled={tweaking || resume.length < 80 || jd.length < 100}>
-                  {tweaking ? "Building evidence-safe rewrite..." : "Generate excellent tailored resume"}
+                  {tweaking ? "Building evidence-safe rewrite..." : "Draft tailored resume"}
                 </button>
               </div>
 
@@ -870,9 +901,9 @@ export function CareerOS() {
               <div className="evaluateGrid">
                 <article className="panel">
                   <label className="fieldLabel" htmlFor="jd">Job description</label>
-                  <textarea id="jd" className="jdEditor" value={jd} onChange={(event) => setJd(event.target.value)} />
+                  <textarea id="jd" className="jdEditor" value={jd} onChange={(event) => changePosting(event.target.value)} />
                   <div className="inlineActions">
-                    <button className="button ghost small" onClick={() => setJd(demoJob)}>Load demo</button>
+                    <button className="button ghost small" onClick={() => changePosting(demoJob)}>Load demo</button>
                     <button className="button primary" onClick={runEvaluation} disabled={evaluating}>
                       {evaluating ? "Evaluating..." : "Evaluate role"}
                     </button>

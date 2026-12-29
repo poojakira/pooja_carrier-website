@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 576" width="490" height="576" role="img" aria-labelledby="title">
+<title id="title">Is this role worth preparing for?</title>
+<rect width="490" height="576" fill="#f7f9fa"/>
+<g font-family="Arial, sans-serif" fill="#162d40">
+<text x="21" y="29" font-size="14" font-weight="700" fill="#136557">CARRIER OS    /    APPLICANT CHECKLIST</text>
+<text x="21" y="65" font-size="24" font-weight="700" fill="#162d40">Is this role worth preparing for?</text>
+<text x="21" y="92" font-size="16" font-weight="400" fill="#162d40">Evaluate first. Keep the application in your hands.</text>
+<path d="M21 108H469" stroke="#b7c6cf"/>
+<text x="21" y="132" font-size="16" font-weight="700" fill="#136557">01</text>
+<text x="62" y="132" font-size="18" font-weight="700" fill="#162d40">Find the original listing</text>
+<text x="62" y="154" font-size="17" font-weight="400" fill="#162d40">Confirm the employer and opening date.</text>
+<text x="62" y="175" font-size="17" font-weight="400" fill="#162d40">A recent fetch can return a stale job.</text>
+<path d="M21 186H469" stroke="#b7c6cf"/>
+<text x="21" y="210" font-size="16" font-weight="700" fill="#136557">02</text>
+<text x="62" y="210" font-size="18" font-weight="700" fill="#162d40">Check eligibility</text>
+<text x="62" y="232" font-size="17" font-weight="400" fill="#162d40">Read restrictions alongside evidence fit.</text>
+<text x="62" y="253" font-size="17" font-weight="400" fill="#162d40">Ask the recruiter about ambiguous terms.</text>
+<path d="M21 264H469" stroke="#b7c6cf"/>
+<text x="21" y="288" font-size="16" font-weight="700" fill="#136557">03</text>
+<text x="62" y="288" font-size="18" font-weight="700" fill="#162d40">Prepare a draft</text>
+<text x="62" y="310" font-size="17" font-weight="400" fill="#162d40">Compare dates, employers and achievements.</text>
+<text x="62" y="331" font-size="17" font-weight="400" fill="#162d40">Rerun checks after editing the source.</text>
+<path d="M21 342H469" stroke="#b7c6cf"/>
+<text x="21" y="366" font-size="16" font-weight="700" fill="#136557">04</text>
+<text x="62" y="366" font-size="18" font-weight="700" fill="#162d40">Approve the application yourself</text>
+<text x="62" y="388" font-size="17" font-weight="400" fill="#162d40">Read the exported PDF before submission.</text>
+<text x="62" y="409" font-size="17" font-weight="400" fill="#162d40">Apply directly with the employer.</text>
+<path d="M21 420H469" stroke="#b7c6cf"/>
+<text x="21" y="444" font-size="16" font-weight="700" fill="#136557">05</text>
+<text x="62" y="444" font-size="18" font-weight="700" fill="#162d40">Track the outcome</text>
+<text x="62" y="466" font-size="17" font-weight="400" fill="#162d40">Record Applied only after submitting.</text>
+<text x="62" y="487" font-size="17" font-weight="400" fill="#162d40">Opening the posting proves no submission.</text>
+<text x="21" y="529" font-size="14" font-weight="700" fill="#136557">Source   /   docs/PRODUCT.md   /   855ac00   /   Local prototype</text>
+<text x="21" y="552" font-size="15" font-weight="400" fill="#162d40">Illustrative workflow   /   Review branch   /   29 Dec 2026</text>
+</g>
+</svg>

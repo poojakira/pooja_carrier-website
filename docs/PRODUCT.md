@@ -4,9 +4,19 @@
 
 Personal prototype. No commercial deployment or customer outcome is claimed. The following describes the review branch, including changes beyond the December 25 review of `5ad5de6`.
 
+## Human review checkpoints
+
+[Applicant checklist](journey.svg) · [Review branch workflow](https://github.com/poojakira/pooja_carrier-website/blob/855ac000223a69b48e104de8b5c2ce0fae38f958/docs/PRODUCT.md)
+
+A passing document check belongs to the resume and posting that produced it. In the [workspace](../components/CareerOS.tsx), change either input after generating a draft. The draft, check result and PDF-ready state must clear. Repeat while the PDF request is in flight. Its late response must neither start a download nor unlock the tracker. Existing downloads remain on disk.
+
+Prioritize per-role document binding over additional job boards. Matching a PDF to the wrong posting costs the applicant a manual correction and may expose information to the wrong employer. This requires an explicit role selection, reset rules and browser tests. Current review is workspace-wide. Before shared use, require authentication, protected storage, deletion tests and a privacy review of server processing.
+
+In a proposed task study, have applicants evaluate synthetic postings with and without the checklist. A product reviewer should compare median time to a reasoned decision per study round and record missed restrictions divided by all labeled restrictions. Baseline **Not measured**. Set a target after the first round. Investigate every missed restriction before expanding coverage. A faster decision cannot predict interview success.
+
 ## Problem
 
-Job seekers apply to many roles with a generic resume, cannot tell quickly which postings rule them out (citizenship, clearance, no sponsorship), and lose track of what they sent where. Tools that "optimize" resumes can invent achievements, which is harmful to the candidate.
+Our working hypothesis is that some job seekers apply to many roles with a generic resume, cannot tell quickly which postings rule them out (citizenship, clearance, no sponsorship), and lose track of what they sent where. Tools that "optimize" resumes can invent achievements, which is harmful to the candidate.
 
 ## Personas
 
@@ -43,7 +53,7 @@ A restrictive posting caps the ranking score at 54 and yields “Do not apply”
 
 ### Keep submission and outcome records separate
 
-The [workspace](../components/CareerOS.tsx) requires review and a PDF-ready flag before moving a tracked role to Applied, Interview or Offer. The flag is shared across the workspace. It does not bind the document to a specific application. The user applies separately and records the outcome. A future check should bind each reviewed draft to a role and invalidate the review when the source changes.
+The [workspace](../components/CareerOS.tsx) requires review and a PDF-ready flag before moving a tracked role to Applied, Interview or Offer. The flag is shared across the workspace. It does not bind the document to a specific application. The user applies separately and records the outcome. Editing the resume or posting clears the draft, check and PDF status. A future check should bind the reviewed document to a specific role.
 
 ### Limit what a posting can establish
 
