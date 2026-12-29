@@ -314,7 +314,7 @@ export function CareerOS() {
       return;
     }
     if ((status === "Applied" || status === "Interview" || status === "Offer") && !pdfReady) {
-      setSavedFlash("Generate an ATS-passed PDF before marking this role applied");
+      setSavedFlash("Generate a checked PDF before marking this role applied");
       window.setTimeout(() => setSavedFlash(""), 1800);
       return;
     }
@@ -404,7 +404,7 @@ export function CareerOS() {
       anchor.remove();
       URL.revokeObjectURL(url);
       setPdfReady(true);
-      setSavedFlash("ATS-passed PDF generated");
+      setSavedFlash("PDF generated after internal checks");
       window.setTimeout(() => setSavedFlash(""), 1500);
     } finally {
       setPdfGenerating(false);
@@ -418,7 +418,7 @@ export function CareerOS() {
       return;
     }
     persistResume(tweakResult.rewrittenResume);
-    setSavedFlash("ATS-passed tailored resume applied");
+    setSavedFlash("Tailored resume applied after internal checks");
     window.setTimeout(() => setSavedFlash(""), 1400);
   }
 
@@ -449,7 +449,7 @@ export function CareerOS() {
     ["Matched", Boolean(evaluation || liveJobs.length), evaluation ? evaluation.score + "/100 text match" : liveJobs.length ? liveJobs.length + " live matches" : "Run matching"],
     ["Tailored", Boolean(tweakResult?.rewrittenResume), tweakResult ? "Tailored draft created" : "Tailor a selected job"],
     ["ATS Recheck", Boolean(atsRecheck), atsRecheck ? atsRecheck.verdict + " · " + atsRecheck.overallScore + "/100" : "Robot scan pending"],
-    ["PDF Ready", Boolean(atsRecheck?.pass && pdfReady), atsRecheck?.pass ? "Unlocked after server recheck" : "Locked until ATS pass"],
+    ["PDF Ready", Boolean(atsRecheck?.pass && pdfReady), atsRecheck?.pass ? "Unlocked after server recheck" : "Locked until internal checks pass"],
     ["User Applies", tracker.some((item) => item.status === "Applied" || item.status === "Interview" || item.status === "Offer"), "Only user-confirmed applications count"],
     ["Tracked", tracker.length > 0, tracker.length + " roles in pipeline"],
     ["Updates", audit.some((entry) => entry.action === "status_changed"), audit.length + " audited events"]
@@ -516,7 +516,7 @@ export function CareerOS() {
                 <span className="eyebrow">Visible application lifecycle</span>
                 <strong>Resume → Understood → Matched → Tailored → ATS Recheck → PDF Ready → User Applies → Tracked → Updates</strong>
               </div>
-              <span className="subtlePill">10,000-job scan capacity · human application gate</span>
+              <span className="subtlePill">Batch input limit of 10,000 jobs · you apply</span>
             </div>
             <div className="processSteps" role="region" aria-label="Workflow stages" tabIndex={0}>
               {processStages.map(([label, done, detail], index) => (
@@ -714,7 +714,7 @@ export function CareerOS() {
                   <article className="panel atsGatePanel">
                     <div className="panelHead">
                       <div>
-                        <span className="eyebrow">ATS Robot Recheck</span>
+                        <span className="eyebrow">Internal resume checks</span>
                         <h2>PDF stays locked until this passes.</h2>
                       </div>
                       <button className="button primary" onClick={runAtsRecheck} disabled={atsChecking}>
@@ -749,13 +749,13 @@ export function CareerOS() {
                             <small>The PDF endpoint independently runs the ATS robot again; client-side state alone cannot bypass the gate.</small>
                           </div>
                           <button className="button primary" onClick={generatePdf} disabled={!atsRecheck.pass || pdfGenerating}>
-                            {pdfGenerating ? "Generating PDF..." : "Generate ATS-passed PDF"}
+                            {pdfGenerating ? "Generating PDF..." : "Generate checked PDF"}
                           </button>
                         </div>
                         {pdfError && <div className="inlineError">{pdfError}</div>}
                       </>
                     ) : (
-                      <p className="muted">The robot checks evidence integrity, job-language alignment, ATS structure, readability, impact, keyword stuffing, and contact readiness.</p>
+                      <p className="muted">These checks cover selected facts, wording, structure and readability. They cannot predict employer screening. Review every change yourself.</p>
                     )}
                   </article>
 
@@ -766,7 +766,7 @@ export function CareerOS() {
                           <span className="eyebrow">Tailored version</span>
                           <h2>Recruiter-ready draft</h2>
                         </div>
-                        <button className="button primary small" onClick={applyTweakedResume} disabled={!atsRecheck?.pass}>Use after ATS pass</button>
+                        <button className="button primary small" onClick={applyTweakedResume} disabled={!atsRecheck?.pass}>Use after internal checks</button>
                       </div>
                       <pre className="resumePreview">{tweakResult.rewrittenResume}</pre>
                     </article>
@@ -1006,7 +1006,7 @@ export function CareerOS() {
                   <span className="eyebrow">Live Explore</span>
                   <h1>Pull real employer jobs into your workspace.</h1>
                   <p>
-                    Choose the role you want, then paste a supported public employer careers URL. Career OS fetches the live board,
+                    Choose the role you want, then paste a supported public employer careers URL. Carrier OS requests the board,
                     filters for your chosen role(s), ranks the results, shows role alignment and sponsorship signal, and preserves the official apply link.
                   </p>
                 </div>
@@ -1041,7 +1041,7 @@ export function CareerOS() {
                   </button>
                 </div>
                 <div className="liveExamples">
-                  <span>Career OS accepts only supported public ATS hosts; arbitrary URLs are rejected. Large daily scans use a two-pass dedupe/filter/rank pipeline up to 10,000 jobs per batch.</span>
+                  <span>Carrier OS accepts supported public boards. Check the posting on the employer site before applying. The separate batch API limits input to 10,000 jobs and 16 MiB. Throughput is unmeasured.</span>
                   {liveFetchedAt && <strong>Last fetched: {new Date(liveFetchedAt).toLocaleString()}</strong>}
                 </div>
                 {liveError && <div className="inlineError">{liveError}</div>}

@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     if (!recheck.pass) {
       return NextResponse.json(
         {
-          error: "PDF locked until the ATS robot passes this tailored resume.",
+          error: "PDF locked until this draft passes the internal resume checks.",
           recheck
         },
         { status: 422 }
@@ -33,8 +33,8 @@ export async function POST(request: Request) {
       size: "LETTER",
       margins: { top: 38, right: 46, bottom: 38, left: 46 },
       info: {
-        Title: "ATS-ready tailored resume",
-        Subject: "Generated only after server-side ATS recheck",
+        Title: "Tailored resume",
+        Subject: "Generated after internal resume checks",
         Keywords: "resume, ATS, tailored"
       }
     });
