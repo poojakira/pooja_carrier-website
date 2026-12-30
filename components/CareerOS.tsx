@@ -189,6 +189,16 @@ export function CareerOS() {
   // A delayed response must never release a PDF for edited source material.
   const draftRevision = useRef(0);
 
+  const boardRevision = useRef(0);
+
+  function clearBoard() {
+    boardRevision.current += 1;
+    setLiveJobs([]);
+    setLiveFetchedAt("");
+    setLiveError("");
+    setLiveLoading(false);
+  }
+
   function invalidateDraft() {
     draftRevision.current += 1;
     setTweakResult(null);
@@ -207,6 +217,7 @@ export function CareerOS() {
 
   function persistResume(next: string) {
     if (next !== resume) {
+      clearBoard();
       invalidateDraft();
       setEvaluation(null);
     }
@@ -275,6 +286,7 @@ export function CareerOS() {
   }
 
   async function loadLiveBoard() {
+    const revision = ++boardRevision.current;
     setLiveLoading(true);
     setLiveError("");
     try {
@@ -290,6 +302,7 @@ export function CareerOS() {
         })
       });
       const data = await response.json() as { jobs?: LiveJob[]; error?: string; fetchedAt?: string };
+      if (revision !== boardRevision.current) return;
       if (!response.ok || data.error) {
         setLiveJobs([]);
         setLiveError(data.error || "Could not load this live board.");
@@ -298,10 +311,11 @@ export function CareerOS() {
       setLiveJobs(data.jobs || []);
       setLiveFetchedAt(data.fetchedAt || "");
     } catch {
+      if (revision !== boardRevision.current) return;
       setLiveJobs([]);
       setLiveError("Live board request failed.");
     } finally {
-      setLiveLoading(false);
+      if (revision === boardRevision.current) setLiveLoading(false);
     }
   }
 
@@ -1059,7 +1073,7 @@ export function CareerOS() {
                   <span>What role do you want to check?</span>
                   <input
                     value={roleFocus}
-                    onChange={(event) => setRoleFocus(event.target.value)}
+                    onChange={(event) => { clearBoard(); setRoleFocus(event.target.value); }}
                     placeholder="e.g. Product Manager, Registered Nurse, Mechanical Engineer"
                   />
                   <small>Use commas for multiple role titles. The scan filters around your choices before deep scoring.</small>
@@ -1067,7 +1081,7 @@ export function CareerOS() {
                 <div className="liveSourceRow">
                   <input
                     value={liveSource}
-                    onChange={(event) => setLiveSource(event.target.value)}
+                    onChange={(event) => { clearBoard(); setLiveSource(event.target.value); }}
                     placeholder="Employer careers URL from Greenhouse, Lever, Ashby, SmartRecruiters, or Workday"
                   />
                   <button className="button primary" onClick={loadLiveBoard} disabled={liveLoading || !liveSource.trim()}>
@@ -1410,7 +1424,7 @@ export function CareerOS() {
                   </label>
                   <label className="formField">
                     <span>Role(s) to check now</span>
-                    <input value={roleFocus} onChange={(event) => setRoleFocus(event.target.value)} placeholder="One role or comma-separated roles" />
+                    <input value={roleFocus} onChange={(event) => { clearBoard(); setRoleFocus(event.target.value); }} placeholder="One role or comma-separated roles" />
                   </label>
                   <label className="formField">
                     <span>Search geography</span>
@@ -1418,7 +1432,12 @@ export function CareerOS() {
                   </label>
                   <label className="formField">
                     <span>Work authorization</span>
-                    <select value={workAuthMode} onChange={(event) => setWorkAuthMode(event.target.value as "future-sponsorship" | "no-sponsorship-needed" | "unknown")}>
+                    <select value={workAuthMode} onChange={(event) => {
+                      clearBoard();
+                      invalidateDraft();
+                      setEvaluation(null);
+                      setWorkAuthMode(event.target.value as typeof workAuthMode);
+                    }}>
                       <option value="future-sponsorship">I need future visa sponsorship</option>
                       <option value="no-sponsorship-needed">I do not need sponsorship</option>
                       <option value="unknown">Prefer not to apply sponsorship as a constraint</option>

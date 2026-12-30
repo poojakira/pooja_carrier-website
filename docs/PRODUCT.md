@@ -88,3 +88,5 @@ Browser state and JSON exports are unencrypted. Resume processing can transmit t
 - **Live-job accuracy is not verified:** live job-board data depends on third-party APIs that can change or rate-limit.
 - **Heuristic, not data-driven:** no hiring outcome or sponsorship history data is used.
 - **Single-user, local storage:** no privacy review has been done for any hosted deployment.
+
+Changing the resume, board URL, role filter or sponsorship constraint clears board results. A response that arrives for an earlier selection is discarded. Recheck the role after changing sponsorship preferences. Saved roles are historical snapshots and may need fresh review.
