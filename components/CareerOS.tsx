@@ -691,7 +691,10 @@ export function CareerOS() {
                       type="button"
                       key={id}
                       className={tweakMode === id ? "modeTab active" : "modeTab"}
-                      onClick={() => setTweakMode(id)}
+                      onClick={() => {
+                        if (id !== tweakMode) invalidateDraft();
+                        setTweakMode(id);
+                      }}
                     >
                       {label}
                     </button>
@@ -725,11 +728,11 @@ export function CareerOS() {
 
               <div className="tweakerRun panel">
                 <div>
-                  <strong>Evidence lock is on.</strong>
-                  <span>Numbers, employers, dates, technologies, and achievements are never invented.</span>
+                  <strong>Check the draft against your source.</strong>
+                  <span>Confirm each employer, date, technology and achievement before using the draft.</span>
                 </div>
                 <button className="button primary" onClick={runTweaker} disabled={tweaking || resume.length < 80 || jd.length < 100}>
-                  {tweaking ? "Building evidence-safe rewrite..." : "Draft tailored resume"}
+                  {tweaking ? "Preparing draft..." : "Draft tailored resume"}
                 </button>
               </div>
 
@@ -916,7 +919,7 @@ export function CareerOS() {
                   <div className="policyItem"><span>01</span><p>Explicit requirements carry more weight than guessed keywords.</p></div>
                   <div className="policyItem"><span>02</span><p>Hard no-sponsorship or clearance language can block the recommendation.</p></div>
                   <div className="policyItem"><span>03</span><p>Posting-legitimacy checks are observations, not accusations.</p></div>
-                  <div className="policyItem"><span>04</span><p>Resume evidence is never invented to close a gap.</p></div>
+                  <div className="policyItem"><span>04</span><p>Leave gaps visible when your resume lacks supporting evidence.</p></div>
                 </aside>
               </div>
 
