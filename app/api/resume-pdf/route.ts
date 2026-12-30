@@ -1,3 +1,4 @@
+import { BoardInputError, readResumeRequest } from "@/lib/board-safety";
 import { NextResponse } from "next/server";
 import PDFDocument from "pdfkit";
 import { runAtsRobot } from "@/lib/ats-robot";
@@ -10,12 +11,7 @@ function safeFilePart(value: string) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as {
-      sourceResume?: string;
-      tailoredResume?: string;
-      jd?: string;
-      filename?: string;
-    };
+    const body = await readResumeRequest(request);
 
     const sourceResume = body.sourceResume?.trim() || "";
     const tailoredResume = body.tailoredResume?.trim() || "";
@@ -25,7 +21,7 @@ export async function POST(request: Request) {
     if (!recheck.pass) {
       return NextResponse.json(
         {
-          error: "PDF locked until the ATS robot passes this tailored resume.",
+          error: "PDF locked until this draft passes the internal resume checks.",
           recheck
         },
         { status: 422 }
@@ -37,8 +33,8 @@ export async function POST(request: Request) {
       size: "LETTER",
       margins: { top: 38, right: 46, bottom: 38, left: 46 },
       info: {
-        Title: "ATS-ready tailored resume",
-        Subject: "Generated only after server-side ATS recheck",
+        Title: "Tailored resume",
+        Subject: "Generated after internal resume checks",
         Keywords: "resume, ATS, tailored"
       }
     });
@@ -98,7 +94,10 @@ export async function POST(request: Request) {
         "cache-control": "no-store"
       }
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof BoardInputError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     return NextResponse.json({ error: "Could not generate the ATS-gated PDF." }, { status: 500 });
   }
 }

@@ -158,16 +158,15 @@ export async function POST(request: Request) {
         applyUrl: safeApplyUrl(job.applyUrl),
         source: job.source || "batch",
         fit: result.score,
-        roleChance: result.roleChance.percentage,
-        roleConfidence: result.roleChance.confidence,
-        sponsorshipChance: result.sponsorship.percentage,
+        roleAlignment: result.roleAlignment.label,
+        roleConfidence: result.roleAlignment.confidence,
         sponsorshipLabel: result.sponsorship.label,
         verdict: result.verdict
       };
-    }).sort((a, b) => b.fit - a.fit || b.roleChance - a.roleChance);
+    }).sort((a, b) => b.fit - a.fit);
 
     const limit = body.maxResults ?? 200;
-    const strong = evaluated.filter((job) => job.fit >= 60 || job.roleChance >= 8);
+    const strong = evaluated.filter((job) => job.fit >= 60);
 
     return NextResponse.json({
       scanned: jobs.length,
@@ -177,7 +176,7 @@ export async function POST(request: Request) {
       results: strong.slice(0, limit),
       process: {
         pass1: "dedupe + role filter",
-        pass2: "fit + sponsorship + role-chance evaluation"
+        pass2: "fit + sponsorship + role alignment"
       }
     });
   } catch (error) {

@@ -2,47 +2,19 @@
 
 # Carrier OS
 
-Carrier OS is a human-in-the-loop **career-operations prototype** for evaluating roles, improving resume readiness, preparing application kits, organizing interview evidence, and learning from application outcomes. The public repository retains its historical `pooja_carrier-website` name; **Carrier OS** is the current project title, not a shipping-carrier service.
+**Carrier OS helps job seekers decide where to spend their time, check what they can substantiate and learn from the outcomes they record.** The candidate submits each application on the employer’s site.
 
-**Verification boundary:** Node.js type-check/build and the new deterministic scoring regression suite are separate gates. A passing unit test is not proof of live job-board accuracy, visa sponsorship eligibility, 10,000-job production throughput, secure multi-user operation, or candidate hiring outcomes. No user adoption or customer deployment is claimed.
+| Decision | What to check | What remains uncertain |
+| --- | --- | --- |
+| Should I apply? | Compare the posting’s requirements with the master resume. Read restrictive wording before relying on a high fit score. | Posting text may be stale or incomplete. Confirm eligibility and availability with the employer. |
+| Can I support the application? | Check edits against the source, resolve evidence warnings and review the PDF before applying. | The internal checks cannot verify employment or predict how an employer screens resumes. |
+| What did I learn? | Compare saved roles, applications, interviews and offers. Review where progress stopped. | User-entered statuses can be incomplete. Counts cannot explain a rejection. |
 
-The repository was rebuilt from scratch in October 2026. The product direction combines two useful ideas:
+[Product decisions and evidence](docs/PRODUCT.md) · [Run locally](#run-locally) · [Security policy](SECURITY.md)
 
-- the polished, applicant-facing workflow visible in Aspirely: resume readiness, application kits, a persistent career workspace, and explicit user control before anything is sent;
-- the rigorous open-source workflow patterns from Career Ops: evaluate before applying, weight explicit requirements, surface work-authorization blockers, flag posting-review signals, preserve a source of truth, keep a story bank, and learn from pipeline analytics.
+This single-user prototype combines browser storage with server-side processing. Try the sample data first. Sponsorship and alignment labels are uncalibrated rules. No adoption, hiring benefit or production capacity has been established.
 
-This is an independent implementation. It does not include Aspirely proprietary source code, assets, logos, or customer data. Career Ops is MIT-licensed; see THIRD_PARTY_NOTICES.md.
-
-## Current product
-
-The first fresh build includes:
-
-- a polished public landing page;
-- local-first master resume editing;
-- an evidence-locked Resume Tweaker with job-specific rewriting, ATS alignment, impact/concise modes, protected-fact checks, exact before/after edits, and unresolved-gap warnings;
-- deterministic readiness scoring across completeness, impact, clarity, and keyword breadth;
-- job-description evaluation with evidence overlap;
-- explicit-requirement extraction and weighting;
-- work-authorization and sponsorship-language review;
-- a posting-based visa sponsorship indicator rendered as a percentage, with rule-based confidence and evidence; this is not a calibrated probability;
-- a heuristic role-chance indicator rendered as a percentage, with transparent factors and an explicit uncertainty disclaimer; it does not predict employer selection;
-- conservative posting-legitimacy observations;
-- live public employer-board ingestion for Greenhouse, Lever, Ashby, SmartRecruiters, and supported public Workday career sites, with server-side host allowlisting, source timestamps, official apply links, resume fit, role-chance estimates, and sponsorship signals;
-- a demo job discovery catalog as an offline/fallback path;
-- application-kit planning for resume, cover letter, recruiter note, and follow-up;
-- a human-review gate that never auto-submits;
-- a local application pipeline with Saved, Applied, Interview, Offer, and Rejected states;
-- a premium-style review gate: live roles must be explicitly reviewed before they can be marked Applied/Interview/Offer;
-- a visible lifecycle rail: Resume → Understood → Matched → Tailored → ATS Recheck → PDF Ready → User Applies → Tracked → Updates;
-- user-selected role targeting: one role or comma-separated target roles drive live discovery and matching;
-- an ATS Robot recheck gate that blocks PDF generation when evidence integrity, alignment, structure, readability, or stuffing checks fail;
-- server-side PDF generation that independently re-runs the ATS gate before releasing the file;
-- a two-pass bulk-scan API with a 10,000-job input count ceiling for dedupe, role filtering, fit scoring, sponsorship-language analysis, and prioritization; the ceiling is not a verified production-throughput guarantee;
-- an application audit trail that distinguishes saved, reviewed, official-application opened, user-confirmed status changes, and removed events;
-- a STAR plus Reflection interview story bank;
-- pipeline analytics and funnel interpretation;
-- local profile preferences;
-- responsive desktop and mobile UI.
+![Is this role worth preparing for?](docs/journey.svg)
 
 ## Product rules
 
@@ -52,7 +24,7 @@ The first fresh build includes:
 4. Evaluate before spending time tailoring.
 5. Restrictive work-authorization language is surfaced early.
 6. Posting-legitimacy signals are observations, not accusations.
-7. The current build uses demo jobs and deterministic logic so it works without paid APIs.
+7. The sample catalog works without employer-board access. Live results depend on third-party sources.
 
 ## Run locally
 
@@ -86,12 +58,45 @@ The resume-tailoring engine is profession-agnostic: it derives role language fro
 
 This prototype stores editable user state in browser localStorage. That makes the current build easy to run and inspect, but it is not the same as an encrypted production data layer. Do not treat the prototype as a production vault for highly sensitive information.
 
-The application never auto-submits jobs and never sends messages. It can scan and prioritize up to 10,000 jobs in a batch, but applications remain human-confirmed. Drafting surfaces are review-only. Opening an employer application URL is logged separately from a user-confirmed Applied status, so the product does not manufacture submission success. The requested workflow requires an ATS-passed PDF before the application stage unlocks.
+Evaluation, tailoring, document checks and PDF generation can send resume content to the application server. Board requests use external services. Browser storage and exports are unencrypted. Clearing browser data does not remove earlier exports.
+
+The batch API rejects requests over 16 MiB or 10,000 jobs. Both limits apply. Neither measures throughput. The tracker distinguishes an opened link from a user-confirmed application. Its PDF-ready flag is workspace state and cannot establish which document a user sent.
+
+<details>
+<summary>Feature reference</summary>
+
+- a public landing page;
+- local-first master resume editing;
+- a Resume Tweaker with job-specific rewriting, ATS alignment, impact/concise modes, protected-fact checks, exact before/after edits, and unresolved-gap warnings;
+- deterministic readiness scoring across completeness, impact, clarity, and keyword breadth;
+- job-description evaluation with evidence overlap;
+- explicit-requirement extraction and weighting;
+- work-authorization and sponsorship-language review;
+- posting excerpts and sponsorship categories for recruiter follow-up,
+- role alignment categories and matched terms for human review,
+- conservative posting-legitimacy observations;
+- live public employer-board ingestion for Greenhouse, Lever, Ashby, SmartRecruiters, and supported public Workday career sites, with server-side host allowlisting, source timestamps, official apply links, resume fit, role alignment, and sponsorship signals;
+- a demo job discovery catalog as an offline/fallback path;
+- application-kit planning for resume, cover letter, recruiter note, and follow-up;
+- human review before the candidate applies externally;
+- a local application pipeline with Saved, Applied, Interview, Offer, and Rejected states;
+- a review gate: live roles must be explicitly reviewed before they can be marked Applied/Interview/Offer;
+- a visible lifecycle rail: Resume → Understood → Matched → Tailored → ATS Recheck → PDF Ready → User Applies → Tracked → Updates;
+- user-selected role targeting: one role or comma-separated target roles drive live discovery and matching;
+- an ATS Robot recheck gate that blocks PDF generation when a blocking check or score threshold fails;
+- server-side PDF generation that independently re-runs the ATS gate before releasing the file;
+- a two-pass bulk-scan API with a 10,000-job input count ceiling for dedupe, role filtering, fit scoring, sponsorship-language analysis, and prioritization; the ceiling is not a verified production-throughput guarantee;
+- an application audit trail that distinguishes saved, reviewed, official-application opened, user-confirmed status changes, and removed events;
+- a STAR plus Reflection interview story bank;
+- pipeline analytics and funnel interpretation;
+- local profile preferences;
+- responsive desktop and mobile UI.
+
+</details>
 
 ## Attribution
 
-Career Ops:
-https://github.com/career-ops-hq/career-ops
+The historical repository name is `pooja_carrier-website`. This independent implementation draws workflow ideas from [Career Ops](https://github.com/career-ops-hq/career-ops) and the public Aspirely pages. It includes no Aspirely proprietary code, assets, logos or customer data.
 
 Aspirely public product pages:
 https://aspirely.me/
@@ -125,6 +130,10 @@ Maintenance checks and their limits are recorded in [the October 9 fix verificat
 
 ## CI and scoring evidence boundary (October 9, 2026)
 
-GitHub Actions was reported disabled in the repository's October 9 verification record. The committed `.github/workflows/ci.yml` contains Node.js 22 installation, type-checking and build steps, but successful local Node.js 24 results do **not** prove a hosted Node.js 22 run for the current commit. The workflow can be manually dispatched after GitHub Actions is enabled by the repository administrator. The current `main` workflow already includes `npm test` along with type-checking and build. That workflow configuration is not evidence of a completed hosted CI run. **These tests have not been confirmed by a completed hosted run**, so activation, branch rules, API/browser acceptance checks, and a passing run at the final commit must still be checked before claiming CI is green.
+GitHub Actions was reported disabled in the repository's October 9 verification record. The committed `.github/workflows/ci.yml` contains Node.js 22 installation, type-checking and build steps, but successful local Node.js 24 results do **not** prove a hosted Node.js 22 run for the current commit. The workflow can be manually dispatched after GitHub Actions is enabled by the repository administrator. The candidate workflow includes `npm test` along with type-checking and build. That workflow configuration is not evidence of a completed hosted CI run. **These tests have not been confirmed by a completed hosted run**, so activation, branch rules, API/browser acceptance checks, and a passing run at the final commit must still be checked before claiming CI is green.
 
-The interface calls its posting scores **role-screening heuristics** and **posting-based visa signals**. These percentages are deterministic ranking aids, not calibrated probabilities of interview, selection, or future visa sponsorship. A posting's language cannot establish that the employer will sponsor an individual applicant. Use the official posting and a recruiter confirmation for that decision. The application flow remains human-reviewed and does not claim completed submissions.
+## API boundaries
+
+Evaluation, tailoring, ATS recheck and PDF requests accept JSON objects up to 1 MiB. Each résumé or job description is limited to 100,000 UTF-16 code units, and the suggested filename to 255. Batch imports have separate limits.
+
+Board requests use approved HTTPS hosts, reject redirects and cap each response at 5 MiB and eight seconds. Custom employer domains are excluded from live results. The request budget is shared within one server process and resets on restart. A shared deployment needs separate abuse controls. Browser storage and JSON exports contain unencrypted personal data. Deletion clears this app’s saved entries in the current browser. It cannot erase earlier exports.

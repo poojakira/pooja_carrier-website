@@ -16,7 +16,7 @@ Include the affected version or commit, reproduction steps with dummy data, affe
 
 - Use your own environment variables. Do not commit secrets, session tokens, employer API credentials or filled `.env` files.
 - Review generated application content manually. The program does not submit applications on a candidate's behalf.
-- Treat percentage-based role-fit and sponsorship scores as **heuristic ranking aids**, never the probability of hiring or a sponsorship commitment.
+- Fit scores, alignment labels and sponsorship categories use uncalibrated rules. Verify employer requirements separately. Internal document checks cannot predict hiring or ATS acceptance.
 - Do not enter high-sensitivity information until authentication, storage protections, retention rules and access controls have been designed and tested.
 - Before public production usage, complete a threat model, authenticated route review, per-user rate limiting, current-dependency audit, end-to-end browser and API tests, TLS and error-path review.
 

@@ -6,17 +6,15 @@ export type Requirement = {
 };
 
 export type SponsorshipAssessment = {
-  percentage: number;
-  label: "Explicitly sponsors" | "Likely" | "Possible" | "Unclear" | "Unlikely" | "Hard blocker";
+  label: "Restrictive authorization language" | "Explicit sponsorship support" | "Conditional sponsorship language" | "Sponsorship unclear";
   confidence: "low" | "medium" | "high";
   basis: "posting";
   reasons: string[];
 };
 
-export type RoleChance = {
-  percentage: number;
+export type RoleAlignment = {
   confidence: "low" | "medium" | "high";
-  label: "Low" | "Competitive" | "Strong" | "Very strong";
+  label: "Strong role alignment" | "Partial role alignment" | "Significant qualification gaps" | "Insufficient evidence";
   factors: string[];
   disclaimer: string;
 };
@@ -24,9 +22,9 @@ export type RoleChance = {
 export type Evaluation = {
   score: number;
   verdict: "Strong apply" | "Apply with focus" | "Stretch" | "Do not apply";
-  workAuth: "clear" | "review" | "block";
+  workAuth: "review" | "block";
   sponsorship: SponsorshipAssessment;
-  roleChance: RoleChance;
+  roleAlignment: RoleAlignment;
   legitimacy: {
     level: "low concern" | "review";
     signals: string[];
@@ -88,76 +86,38 @@ function sentenceRequirements(jd: string) {
 }
 
 function sponsorshipAssessment(jd: string): SponsorshipAssessment {
-  const negativePatterns = [
-    /no (?:visa )?sponsorship/i,
-    /cannot sponsor/i,
-    /unable to sponsor/i,
-    /will not sponsor/i,
-    /without (?:current or future )?(?:visa )?sponsorship/i,
-    /not eligible for sponsorship/i,
-    /must be (?:a )?u\.?s\.? citizen/i,
-    /citizenship required/i,
-    /security clearance required/i,
-    /must (?:hold|maintain|obtain).*clearance/i
-  ];
-  const strongPositive = [
-    /visa sponsorship (?:is )?(?:available|provided)/i,
-    /we (?:will|do) sponsor/i,
-    /sponsorship (?:is )?available/i,
-    /h-?1b sponsorship/i,
-    /employment visa sponsorship/i,
-    /immigration sponsorship/i
+  const text = jd.replace(/\s+/g, " ");
+  const restrictive = [
+    /\bno (?:visa |employment |immigration |h-?1b )*sponsorship\b/i,
+    /\b(?:cannot|can't|unable to|will not|do not|does not|won't|don't|not able to) (?:offer |provide |support )?(?:visa |employment |immigration |h-?1b )*sponsor/i,
+    /\bsponsorship (?:is |will be )?(?:not (?:available|provided|offered|supported)|unavailable)/i,
+    /\bwithout (?:current or future |now or in the future )?(?:visa )?sponsorship/i,
+    /\bnot eligible for sponsorship/i,
+    /\b(?:must be (?:a )?u\.?s\.? citizen|citizenship required|security clearance required|must (?:hold|maintain|obtain) [^.]{0,60}clearance)/i
   ];
   const conditional = [
-    /may sponsor/i,
-    /sponsorship may be/i,
-    /case[- ]by[- ]case.*sponsor/i,
-    /sponsorship.*case[- ]by[- ]case/i,
-    /eligible for sponsorship/i
+    /\bmay sponsor\b/i, /\bsponsorship may be\b/i, /case[- ]by[- ]case.{0,80}sponsor/i,
+    /sponsorship.{0,80}case[- ]by[- ]case/i, /\beligible for sponsorship/i
   ];
-
-  if (negativePatterns.some((pattern) => pattern.test(jd))) {
-    return {
-      percentage: 2,
-      label: "Hard blocker",
-      confidence: "high",
-      basis: "posting",
-      reasons: ["The posting contains explicit no-sponsorship, citizenship, or clearance language."]
-    };
-  }
-  if (strongPositive.some((pattern) => pattern.test(jd))) {
-    return {
-      percentage: 88,
-      label: "Explicitly sponsors",
-      confidence: "high",
-      basis: "posting",
-      reasons: ["The posting explicitly indicates sponsorship or immigration support is available."]
-    };
-  }
-  if (conditional.some((pattern) => pattern.test(jd))) {
-    return {
-      percentage: 62,
-      label: "Likely",
-      confidence: "medium",
-      basis: "posting",
-      reasons: ["The posting indicates sponsorship may be available conditionally."]
-    };
-  }
-  if (/\b(sponsor|sponsorship|visa|work authorization|employment authorization)\b/i.test(jd)) {
-    return {
-      percentage: 42,
-      label: "Possible",
-      confidence: "medium",
-      basis: "posting",
-      reasons: ["Work-authorization or sponsorship language is present, but it is not an explicit commitment."]
-    };
+  const positive = [
+    /\b(?:visa )?sponsorship (?:is )?(?:available|provided|offered)\b/i,
+    /\bwe (?:will |do )?sponsor (?:employment visas|visas|h-?1b|candidates|applicants)\b/i
+  ];
+  for (const [patterns, label, confidence] of [
+    [restrictive, "Restrictive authorization language", "high"],
+    [conditional, "Conditional sponsorship language", "medium"],
+    [positive, "Explicit sponsorship support", "high"]
+  ] as const) {
+    for (const pattern of patterns) {
+      const match = text.match(pattern);
+      if (match) return { label, confidence, basis: "posting", reasons: [
+        'Posting excerpt “' + match[0] + '”. Confirm conditions with the employer.'
+      ] };
+    }
   }
   return {
-    percentage: 32,
-    label: "Unclear",
-    confidence: "low",
-    basis: "posting",
-    reasons: ["The posting does not clearly state its sponsorship policy. Company-history evidence is not yet included in this estimate."]
+    label: "Sponsorship unclear", confidence: "low", basis: "posting",
+    reasons: ["No explicit commitment was detected. Verify authorization requirements with the recruiter."]
   };
 }
 
@@ -178,57 +138,17 @@ function legitimacySignals(jd: string) {
   return signals;
 }
 
-function estimateRoleChance(
-  fitScore: number,
-  reqRatio: number,
-  sponsorship: SponsorshipAssessment,
-  needsSponsorship: boolean,
-  legitimacyCount: number,
-  requirementCount: number
-): RoleChance {
-  let chance = 4 + Math.max(0, fitScore - 40) * 0.42;
-  chance += Math.max(-5, (reqRatio - 0.55) * 15);
-  if (legitimacyCount) chance -= 2;
-
-  const factors: string[] = [
-    "Resume-to-job evidence fit: " + fitScore + "/100.",
-    "Explicit requirement coverage: " + Math.round(reqRatio * 100) + "%."
-  ];
-
-  if (needsSponsorship) {
-    if (sponsorship.label === "Hard blocker") {
-      chance = 1;
-      factors.push("A hard work-authorization or sponsorship blocker materially reduces the estimate.");
-    } else {
-      const visaMultiplier = 0.45 + (sponsorship.percentage / 100) * 0.55;
-      chance *= visaMultiplier;
-      factors.push("Future sponsorship need is included using the posting-based sponsorship signal.");
-    }
-  } else {
-    factors.push("Sponsorship was not applied as a candidate constraint.");
-  }
-
-  const percentage = Math.max(1, Math.min(45, Math.round(chance)));
-  const confidenceScore =
-    32 +
-    Math.min(30, requirementCount * 5) +
-    (sponsorship.confidence === "high" ? 15 : sponsorship.confidence === "medium" ? 8 : 0) +
-    (fitScore >= 70 ? 5 : 0);
-  const confidence: RoleChance["confidence"] =
-    confidenceScore >= 68 ? "high" : confidenceScore >= 50 ? "medium" : "low";
-
-  let label: RoleChance["label"] = "Low";
-  if (percentage >= 28) label = "Very strong";
-  else if (percentage >= 18) label = "Strong";
-  else if (percentage >= 9) label = "Competitive";
-
+function assessAlignment(score: number, total: number, hits: number, requirements: Requirement[]): RoleAlignment {
+  const label = total < 3 ? "Insufficient evidence" : score >= 82 ? "Strong role alignment"
+    : score >= 60 ? "Partial role alignment" : "Significant qualification gaps";
   return {
-    percentage,
-    confidence,
     label,
-    factors,
-    disclaimer:
-      "Estimated application-level chance, not an observed recruiter probability. Applicant volume, referrals, interview performance, timing, compensation, location, and employer decisions are not fully observable."
+    confidence: total < 8 || !requirements.length ? "low" : "medium",
+    factors: [
+      hits + " of " + total + " posting terms found in the resume.",
+      requirements.filter(item => item.matched).length + " of " + requirements.length + " extracted requirements have supporting terms."
+    ],
+    disclaimer: "This compares wording only. Review the actual qualifications. It cannot predict hiring or interview outcomes."
   };
 }
 
@@ -250,7 +170,7 @@ export function evaluateRole(resume: string, jd: string, needsSponsorship = fals
   const reqRatio = explicitTotal ? explicitHit / explicitTotal : termRatio;
 
   const sponsorship = sponsorshipAssessment(jd);
-  const blocker = sponsorship.label === "Hard blocker";
+  const blocker = sponsorship.label === "Restrictive authorization language";
   const raw = Math.round(38 + termRatio * 32 + reqRatio * 24);
   const score = Math.max(24, Math.min(96, blocker && needsSponsorship ? Math.min(raw, 54) : raw));
 
@@ -260,8 +180,9 @@ export function evaluateRole(resume: string, jd: string, needsSponsorship = fals
   else if (score >= 67) verdict = "Apply with focus";
   else if (score < 48) verdict = "Do not apply";
 
+  if (terms.length < 3 && !blocker) verdict = "Stretch";
   const signals = legitimacySignals(jd);
-  const roleChance = estimateRoleChance(score, reqRatio, sponsorship, needsSponsorship, signals.length, requirements.length);
+  const roleAlignment = assessAlignment(raw, terms.length, matchedTerms.length, requirements);
   const strengths = matchedTerms.slice(0, 6).map((term) => "Evidence overlap: " + term);
   const gaps = missingTerms.slice(0, 5).map((term) => "Missing or weak signal: " + term);
   const actions = [
@@ -279,9 +200,9 @@ export function evaluateRole(resume: string, jd: string, needsSponsorship = fals
   return {
     score,
     verdict,
-    workAuth: blocker ? "block" : sponsorship.confidence === "low" ? "review" : "clear",
+    workAuth: blocker ? "block" : "review",
     sponsorship,
-    roleChance,
+    roleAlignment,
     legitimacy: { level: signals.length ? "review" : "low concern", signals },
     requirements,
     strengths,

@@ -1,4 +1,4 @@
-export const demoResume = "POOJA KIRAN\nSecurity Engineer\n\nSUMMARY\nSecurity engineer focused on application security, AI and agent security, cloud IAM security, and security automation.\n\nEXPERIENCE\n• Built Python security tooling for authorization, API security, prompt-injection detection, and cloud IAM analysis.\n• Created reproducible tests, CI/CD security checks, SIEM telemetry, and developer-facing remediation workflows.\n• Worked with AWS, GitHub Actions, CodeQL, Elastic, Docker, threat modeling, least privilege, and secure system design.\n• Evaluated model and data attack surfaces using adversarial testing and provenance checks.\n\nEDUCATION\nMaster of Science, Information Technology (Security)\n\nSKILLS\nPython, AWS, IAM, Application Security, API Security, Threat Modeling, SIEM, Elastic, GitHub Actions, CodeQL, Docker, LLM Security, Prompt Injection, Security Automation";
+export const demoResume = "SAMPLE CANDIDATE\nSecurity Engineer\n\nSUMMARY\nSecurity engineer focused on application security, AI and agent security, cloud IAM security, and security automation.\n\nEXPERIENCE\n• Built Python security tooling for authorization, API security, prompt-injection detection, and cloud IAM analysis.\n• Created reproducible tests, CI/CD security checks, SIEM telemetry, and developer-facing remediation workflows.\n• Worked with AWS, GitHub Actions, CodeQL, Elastic, Docker, threat modeling, least privilege, and secure system design.\n• Evaluated model and data attack surfaces using adversarial testing and provenance checks.\n\nEDUCATION\nMaster of Science in Information Technology\n\nSKILLS\nPython, AWS, IAM, Application Security, API Security, Threat Modeling, SIEM, Elastic, GitHub Actions, CodeQL, Docker, LLM Security, Prompt Injection, Security Automation";
 
 export const demoJob = "Application Security Engineer\n\nWe are looking for an early-career security engineer to partner with product and engineering teams. You will perform threat modeling, secure design reviews, API security testing, and automate security checks using Python. Experience with AWS IAM and CI/CD security is required. Familiarity with LLM security is a plus. The role is based in Phoenix and requires collaboration with software teams. Candidates must be authorized to work in the United States. Sponsorship may be considered for future employment.";
 
@@ -11,7 +11,7 @@ export const demoJobs = [
     mode: "On-site",
     salary: "$118k - $154k",
     fit: 94,
-    sponsor: "Possible",
+    sponsor: "Sponsorship unclear",
     tags: ["AppSec", "Python", "AWS", "Threat Modeling"]
   },
   {
@@ -22,7 +22,7 @@ export const demoJobs = [
     mode: "On-site",
     salary: "$125k - $168k",
     fit: 91,
-    sponsor: "Possible",
+    sponsor: "Sponsorship unclear",
     tags: ["AI Security", "LLM", "API Security", "Python"]
   },
   {
@@ -33,7 +33,7 @@ export const demoJobs = [
     mode: "Hybrid",
     salary: "$121k - $160k",
     fit: 87,
-    sponsor: "Review",
+    sponsor: "Sponsorship unclear",
     tags: ["AWS", "IAM", "SIEM", "Automation"]
   },
   {
@@ -44,7 +44,7 @@ export const demoJobs = [
     mode: "On-site",
     salary: "$115k - $150k",
     fit: 84,
-    sponsor: "Possible",
+    sponsor: "Sponsorship unclear",
     tags: ["Product Security", "API", "Secure Design", "Python"]
   }
 ];

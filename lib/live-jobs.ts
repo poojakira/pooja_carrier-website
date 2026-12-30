@@ -1,3 +1,4 @@
+import { fetchJson, isSafeBoard, safeApply } from "./board-safety";
 import { evaluateRole } from "@/lib/engine";
 
 export type LiveJobSource = "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "workday";
@@ -14,15 +15,14 @@ export type LiveJob = {
   updatedAt?: string;
   description: string;
   fit: number;
-  roleChance: number;
+  roleAlignment: string;
   roleConfidence: "low" | "medium" | "high";
-  sponsorshipChance: number;
   sponsorshipLabel: string;
   sponsorshipConfidence: "low" | "medium" | "high";
   verdict: string;
 };
 
-type BaseJob = Omit<LiveJob, "fit" | "roleChance" | "roleConfidence" | "sponsorshipChance" | "sponsorshipLabel" | "sponsorshipConfidence" | "verdict">;
+type BaseJob = Omit<LiveJob, "fit" | "roleAlignment" | "roleConfidence" | "sponsorshipLabel" | "sponsorshipConfidence" | "verdict">;
 
 function stripHtml(value: string) {
   return value
@@ -53,20 +53,6 @@ function deepText(value: unknown, depth = 0): string {
       .join(" ");
   }
   return "";
-}
-
-async function fetchJson(url: string, init?: RequestInit) {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      accept: "application/json",
-      "user-agent": "PoojaCareerOS/1.1",
-      ...(init?.headers || {})
-    },
-    cache: "no-store"
-  });
-  if (!response.ok) throw new Error("ATS source returned HTTP " + response.status + ".");
-  return response.json();
 }
 
 function greenhouseToken(input: URL) {
@@ -339,7 +325,8 @@ export async function loadLiveJobs(
     throw new Error("Enter a full supported employer job-board URL.");
   }
 
-  const cap = Math.max(1, Math.min(500, maxJobs));
+  if (!isSafeBoard(parsed)) throw new Error("Use an approved HTTPS employer board.");
+  const cap = Number.isSafeInteger(maxJobs) ? Math.max(1, Math.min(100, maxJobs)) : 60;
   const gh = greenhouseToken(parsed);
   const lv = leverSite(parsed);
   const ash = ashbyBoard(parsed);
@@ -363,20 +350,27 @@ export async function loadLiveJobs(
     return targets.some((target) => title.includes(target) || target.includes(title));
   });
 
+  const seen = new Set<string>();
   return roleFiltered
-    .filter((job) => job.title && job.applyUrl)
+    .filter((job) => {
+      if (!job.title || !safeApply(job.applyUrl, job.source, parsed)) return false;
+      const link = new URL(job.applyUrl);
+      const key = link.origin + link.pathname.replace(/\/$/, "");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .map((job) => {
       const evalResult = evaluateRole(resume, job.description || (job.title + " " + job.location), needsSponsorship);
       return {
         ...job,
         fit: evalResult.score,
-        roleChance: evalResult.roleChance.percentage,
-        roleConfidence: evalResult.roleChance.confidence,
-        sponsorshipChance: evalResult.sponsorship.percentage,
+        roleAlignment: evalResult.roleAlignment.label,
+        roleConfidence: evalResult.roleAlignment.confidence,
         sponsorshipLabel: evalResult.sponsorship.label,
         sponsorshipConfidence: evalResult.sponsorship.confidence,
         verdict: evalResult.verdict
       };
     })
-    .sort((a, b) => b.fit - a.fit || b.roleChance - a.roleChance);
+    .sort((a, b) => b.fit - a.fit);
 }

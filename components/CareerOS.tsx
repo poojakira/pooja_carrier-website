@@ -1,7 +1,8 @@
 "use client";
 
+import { restoredApplication } from "@/lib/board-safety";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { atsReadiness, type Evaluation } from "@/lib/engine";
 import { demoJob, demoJobs, demoResume, starterStories } from "@/lib/demo";
 
@@ -18,6 +19,8 @@ type TrackedRole = {
   sponsor: string;
   applyUrl?: string;
   source?: string;
+  boardHost?: string;
+  fetchedAt?: string;
   reviewed?: boolean;
 };
 
@@ -43,9 +46,8 @@ type LiveJob = {
   updatedAt?: string;
   description: string;
   fit: number;
-  roleChance: number;
+  roleAlignment: string;
   roleConfidence: "low" | "medium" | "high";
-  sponsorshipChance: number;
   sponsorshipLabel: string;
   sponsorshipConfidence: "low" | "medium" | "high";
   verdict: string;
@@ -86,7 +88,7 @@ export function CareerOS() {
   const [pdfGenerating, setPdfGenerating] = useState(false);
   const [pdfError, setPdfError] = useState("");
   const [tracker, setTracker] = useState<TrackedRole[]>([]);
-  const [profileName, setProfileName] = useState("Pooja Kiran");
+  const [profileName, setProfileName] = useState("Sample Candidate");
   const [target, setTarget] = useState("Security Engineer · AI Security · Application Security");
   const [roleFocus, setRoleFocus] = useState("Application Security Engineer");
   const [location, setLocation] = useState("United States");
@@ -105,15 +107,47 @@ export function CareerOS() {
     const storedProfile = localStorage.getItem("pcos-profile");
     const storedAudit = localStorage.getItem("pcos-audit");
     if (storedResume) setResume(storedResume);
-    if (storedTracker) setTracker(JSON.parse(storedTracker) as TrackedRole[]);
-    if (storedAudit) setAudit(JSON.parse(storedAudit) as AuditEntry[]);
+    if (storedTracker) {
+      try {
+        const rows: unknown = JSON.parse(storedTracker);
+        if (Array.isArray(rows)) {
+          setTracker(rows.filter(row => row && typeof row.id === "string" &&
+            typeof row.title === "string" && typeof row.company === "string" &&
+            typeof row.location === "string" && typeof row.fit === "number" &&
+            typeof row.sponsor === "string").map(row => ({
+              ...row,
+              source: typeof row.source === "string" ? row.source : undefined,
+              applyUrl: restoredApplication(row.applyUrl, row.source, row.boardHost),
+              sponsor: row.sponsor.includes("%") ? "Sponsorship unclear" : row.sponsor,
+              reviewed: false
+          })));
+        }
+      } catch {
+        setSavedFlash("Saved pipeline could not be read. Export or delete it in Profile.");
+      }
+    }
+    try {
+      const entries: unknown = JSON.parse(storedAudit || "[]");
+      if (Array.isArray(entries)) {
+        setAudit(entries.filter(entry => entry && ["id", "at", "roleId", "role", "company", "action", "detail"]
+          .every(key => typeof entry[key] === "string")));
+      }
+    } catch {
+      setSavedFlash("Saved history could not be read. Export or delete it in Profile.");
+    }
     if (storedProfile) {
-      const profile = JSON.parse(storedProfile) as { name?: string; target?: string; roleFocus?: string; location?: string; workAuthMode?: "future-sponsorship" | "no-sponsorship-needed" | "unknown" };
-      if (profile.name) setProfileName(profile.name);
-      if (profile.target) setTarget(profile.target);
-      if (profile.roleFocus) setRoleFocus(profile.roleFocus);
-      if (profile.location) setLocation(profile.location);
-      if (profile.workAuthMode) setWorkAuthMode(profile.workAuthMode);
+      try {
+        const profile = JSON.parse(storedProfile);
+        if (typeof profile?.name === "string") setProfileName(profile.name);
+        if (typeof profile?.target === "string") setTarget(profile.target);
+        if (typeof profile?.roleFocus === "string") setRoleFocus(profile.roleFocus);
+        if (typeof profile?.location === "string") setLocation(profile.location);
+        if (["future-sponsorship", "no-sponsorship-needed", "unknown"].includes(profile?.workAuthMode)) {
+          setWorkAuthMode(profile.workAuthMode);
+        }
+      } catch {
+        setSavedFlash("Saved profile could not be read. Export or delete it in Profile.");
+      }
     }
   }, []);
 
@@ -136,7 +170,57 @@ export function CareerOS() {
       : Math.round(((pipelineCounts.interview + pipelineCounts.offer) / (pipelineCounts.applied + decided)) * 100);
   }, [pipelineCounts]);
 
+  const storageKeys = ["pcos-resume", "pcos-tracker", "pcos-profile", "pcos-audit"];
+  function exportLocalData() {
+    const entries = storageKeys.map(key => [key, localStorage.getItem(key)]);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(Object.fromEntries(entries), null, 2)], {type: "application/json"}));
+    link.download = "carrier-os-data.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  function deleteLocalData() {
+    if (!window.confirm("Delete the saved resume, profile, pipeline and history in this browser?")) return;
+    storageKeys.forEach(key => localStorage.removeItem(key));
+    window.location.reload();
+  }
+
+  // A delayed response must never release a PDF for edited source material.
+  const draftRevision = useRef(0);
+
+  const boardRevision = useRef(0);
+
+  function clearBoard() {
+    boardRevision.current += 1;
+    setLiveJobs([]);
+    setLiveFetchedAt("");
+    setLiveError("");
+    setLiveLoading(false);
+  }
+
+  function invalidateDraft() {
+    draftRevision.current += 1;
+    setTweakResult(null);
+    setAtsRecheck(null);
+    setPdfReady(false);
+    setPdfError("");
+  }
+
+  function changePosting(next: string) {
+    if (next !== jd) {
+      invalidateDraft();
+      setEvaluation(null);
+      setJd(next);
+    }
+  }
+
   function persistResume(next: string) {
+    if (next !== resume) {
+      clearBoard();
+      invalidateDraft();
+      setEvaluation(null);
+    }
     setResume(next);
     localStorage.setItem("pcos-resume", next);
   }
@@ -191,6 +275,8 @@ export function CareerOS() {
       sponsor: job.sponsorshipLabel,
       applyUrl: job.applyUrl,
       source: job.sourceLabel,
+      boardHost: new URL(job.applyUrl).hostname,
+      fetchedAt: liveFetchedAt,
       reviewed: false
     };
     persistTracker([...tracker, role]);
@@ -200,6 +286,7 @@ export function CareerOS() {
   }
 
   async function loadLiveBoard() {
+    const revision = ++boardRevision.current;
     setLiveLoading(true);
     setLiveError("");
     try {
@@ -215,18 +302,20 @@ export function CareerOS() {
         })
       });
       const data = await response.json() as { jobs?: LiveJob[]; error?: string; fetchedAt?: string };
+      if (revision !== boardRevision.current) return;
       if (!response.ok || data.error) {
         setLiveJobs([]);
         setLiveError(data.error || "Could not load this live board.");
         return;
       }
       setLiveJobs(data.jobs || []);
-      setLiveFetchedAt(data.fetchedAt || new Date().toISOString());
+      setLiveFetchedAt(data.fetchedAt || "");
     } catch {
+      if (revision !== boardRevision.current) return;
       setLiveJobs([]);
       setLiveError("Live board request failed.");
     } finally {
-      setLiveLoading(false);
+      if (revision === boardRevision.current) setLiveLoading(false);
     }
   }
 
@@ -244,6 +333,7 @@ export function CareerOS() {
       fit: job.fit,
       status: "Saved",
       sponsor: job.sponsor,
+      source: "Sample",
       reviewed: false
     };
     persistTracker([...tracker, role]);
@@ -261,7 +351,7 @@ export function CareerOS() {
       return;
     }
     if ((status === "Applied" || status === "Interview" || status === "Offer") && !pdfReady) {
-      setSavedFlash("Generate an ATS-passed PDF before marking this role applied");
+      setSavedFlash("Generate a checked PDF before marking this role applied");
       window.setTimeout(() => setSavedFlash(""), 1800);
       return;
     }
@@ -276,6 +366,8 @@ export function CareerOS() {
   }
 
   async function runTweaker() {
+    invalidateDraft();
+    const revision = draftRevision.current;
     setTweaking(true);
     setTweakSourceResume(resume);
     setAtsRecheck(null);
@@ -288,7 +380,7 @@ export function CareerOS() {
         body: JSON.stringify({ resume, jd, mode: tweakMode })
       });
       const data = await response.json();
-      if (data.result) setTweakResult(data.result);
+      if (revision === draftRevision.current && data.result) setTweakResult(data.result);
     } finally {
       setTweaking(false);
     }
@@ -296,6 +388,8 @@ export function CareerOS() {
 
   async function runAtsRecheck() {
     if (!tweakResult?.rewrittenResume) return;
+    const revision = ++draftRevision.current;
+    setAtsRecheck(null);
     setAtsChecking(true);
     setPdfReady(false);
     setPdfError("");
@@ -310,7 +404,7 @@ export function CareerOS() {
         })
       });
       const data = await response.json();
-      if (data.recheck) {
+      if (revision === draftRevision.current && data.recheck) {
         setAtsRecheck(data.recheck);
         setPdfReady(false);
       }
@@ -321,6 +415,7 @@ export function CareerOS() {
 
   async function generatePdf() {
     if (!tweakResult?.rewrittenResume || !atsRecheck?.pass) return;
+    const revision = draftRevision.current;
     setPdfGenerating(true);
     setPdfError("");
     try {
@@ -336,12 +431,14 @@ export function CareerOS() {
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
+        if (revision !== draftRevision.current) return;
         if (data.recheck) setAtsRecheck(data.recheck);
         setPdfReady(false);
         setPdfError(data.error || "PDF generation was blocked.");
         return;
       }
       const blob = await response.blob();
+      if (revision !== draftRevision.current) return;
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -351,7 +448,7 @@ export function CareerOS() {
       anchor.remove();
       URL.revokeObjectURL(url);
       setPdfReady(true);
-      setSavedFlash("ATS-passed PDF generated");
+      setSavedFlash("PDF generated after internal checks");
       window.setTimeout(() => setSavedFlash(""), 1500);
     } finally {
       setPdfGenerating(false);
@@ -365,11 +462,12 @@ export function CareerOS() {
       return;
     }
     persistResume(tweakResult.rewrittenResume);
-    setSavedFlash("ATS-passed tailored resume applied");
+    setSavedFlash("Tailored resume applied after internal checks");
     window.setTimeout(() => setSavedFlash(""), 1400);
   }
 
   async function runEvaluation() {
+    const revision = draftRevision.current;
     setEvaluating(true);
     try {
       const response = await fetch("/api/evaluate", {
@@ -378,7 +476,7 @@ export function CareerOS() {
         body: JSON.stringify({ resume, jd, needsSponsorship: workAuthMode === "future-sponsorship" })
       });
       const data = (await response.json()) as { evaluation?: Evaluation; error?: string };
-      if (data.evaluation) setEvaluation(data.evaluation);
+      if (revision === draftRevision.current && data.evaluation) setEvaluation(data.evaluation);
     } finally {
       setEvaluating(false);
     }
@@ -393,10 +491,10 @@ export function CareerOS() {
   const processStages = [
     ["Resume", resume.trim().length >= 80, "Master evidence loaded"],
     ["Understood", Boolean(roleFocus.trim()), roleFocus || "Choose a target role"],
-    ["Matched", Boolean(evaluation || liveJobs.length), evaluation ? evaluation.score + "% fit evaluated" : liveJobs.length ? liveJobs.length + " live matches" : "Run matching"],
+    ["Matched", Boolean(evaluation || liveJobs.length), evaluation ? evaluation.score + "/100 text match" : liveJobs.length ? liveJobs.length + " live matches" : "Run matching"],
     ["Tailored", Boolean(tweakResult?.rewrittenResume), tweakResult ? "Tailored draft created" : "Tailor a selected job"],
     ["ATS Recheck", Boolean(atsRecheck), atsRecheck ? atsRecheck.verdict + " · " + atsRecheck.overallScore + "/100" : "Robot scan pending"],
-    ["PDF Ready", Boolean(atsRecheck?.pass && pdfReady), atsRecheck?.pass ? "Unlocked after server recheck" : "Locked until ATS pass"],
+    ["PDF Ready", Boolean(atsRecheck?.pass && pdfReady), atsRecheck?.pass ? "Unlocked after server recheck" : "Locked until internal checks pass"],
     ["User Applies", tracker.some((item) => item.status === "Applied" || item.status === "Interview" || item.status === "Offer"), "Only user-confirmed applications count"],
     ["Tracked", tracker.length > 0, tracker.length + " roles in pipeline"],
     ["Updates", audit.some((entry) => entry.action === "status_changed"), audit.length + " audited events"]
@@ -463,9 +561,9 @@ export function CareerOS() {
                 <span className="eyebrow">Visible application lifecycle</span>
                 <strong>Resume → Understood → Matched → Tailored → ATS Recheck → PDF Ready → User Applies → Tracked → Updates</strong>
               </div>
-              <span className="subtlePill">10,000-job scan capacity · human application gate</span>
+              <span className="subtlePill">Batch input limit of 10,000 jobs · you apply</span>
             </div>
-            <div className="processSteps">
+            <div className="processSteps" role="region" aria-label="Workflow stages" tabIndex={0}>
               {processStages.map(([label, done, detail], index) => (
                 <div className={done ? "processStep done" : "processStep"} key={label}>
                   <span>{done ? "✓" : index + 1}</span>
@@ -481,7 +579,7 @@ export function CareerOS() {
                 <div>
                   <span className="eyebrow">Career command center</span>
                   <h1>Good evening, {profileName.split(" ")[0]}.</h1>
-                  <p>Spend your next hour where it has the highest chance of moving the search forward.</p>
+                  <p>Sample recommendations. Check each opening on the official employer board.</p>
                 </div>
                 <button className="button primary" onClick={() => setView("evaluate")}>+ Evaluate a role</button>
               </div>
@@ -494,7 +592,7 @@ export function CareerOS() {
                 </article>
                 <article className="metricCard">
                   <span>Strongest demo fit</span>
-                  <strong>94%</strong>
+                  <strong>94/100</strong>
                   <small>Application Security</small>
                 </article>
                 <article className="metricCard">
@@ -521,7 +619,7 @@ export function CareerOS() {
                   <button className="actionRow" onClick={() => setView("explore")}>
                     <span className="actionNumber">1</span>
                     <span><strong>Review the top-fit roles</strong><small>Four curated demo opportunities are ready.</small></span>
-                    <em>94%</em>
+                    <em>94/100</em>
                   </button>
                   <button className="actionRow" onClick={() => setView("resume")}>
                     <span className="actionNumber">2</span>
@@ -607,7 +705,10 @@ export function CareerOS() {
                       type="button"
                       key={id}
                       className={tweakMode === id ? "modeTab active" : "modeTab"}
-                      onClick={() => setTweakMode(id)}
+                      onClick={() => {
+                        if (id !== tweakMode) invalidateDraft();
+                        setTweakMode(id);
+                      }}
                     >
                       {label}
                     </button>
@@ -633,19 +734,19 @@ export function CareerOS() {
                       <span className="eyebrow">Target job</span>
                       <h2>What the role actually asks for</h2>
                     </div>
-                    <button className="button ghost small" onClick={() => setJd(demoJob)}>Load demo</button>
+                    <button className="button ghost small" onClick={() => changePosting(demoJob)}>Load demo</button>
                   </div>
-                  <textarea className="tweakEditor" value={jd} onChange={(event) => setJd(event.target.value)} />
+                  <textarea className="tweakEditor" value={jd} onChange={(event) => changePosting(event.target.value)} />
                 </article>
               </div>
 
               <div className="tweakerRun panel">
                 <div>
-                  <strong>Evidence lock is on.</strong>
-                  <span>Numbers, employers, dates, technologies, and achievements are never invented.</span>
+                  <strong>Check the draft against your source.</strong>
+                  <span>Confirm each employer, date, technology and achievement before using the draft.</span>
                 </div>
                 <button className="button primary" onClick={runTweaker} disabled={tweaking || resume.length < 80 || jd.length < 100}>
-                  {tweaking ? "Building evidence-safe rewrite..." : "Generate excellent tailored resume"}
+                  {tweaking ? "Preparing draft..." : "Draft tailored resume"}
                 </button>
               </div>
 
@@ -654,14 +755,14 @@ export function CareerOS() {
                   <div className="tweakScoreGrid">
                     <article className="metricCard"><span>Before fit</span><strong>{tweakResult.beforeScore}</strong><small>Job-language overlap</small></article>
                     <article className="metricCard accentMetric"><span>After fit</span><strong>{tweakResult.afterScore}</strong><small>Evidence-safe alignment</small></article>
-                    <article className="metricCard"><span>Evidence integrity</span><strong>{tweakResult.integrityScore}%</strong><small>No invented claims</small></article>
+                    <article className="metricCard"><span>Evidence integrity</span><strong>{tweakResult.integrityScore}%</strong><small>Compare every claim with the original</small></article>
                     <article className="metricCard"><span>Edits proposed</span><strong>{tweakResult.changes.length}</strong><small>Reviewable changes</small></article>
                   </div>
 
                   <article className="panel atsGatePanel">
                     <div className="panelHead">
                       <div>
-                        <span className="eyebrow">ATS Robot Recheck</span>
+                        <span className="eyebrow">Internal resume checks</span>
                         <h2>PDF stays locked until this passes.</h2>
                       </div>
                       <button className="button primary" onClick={runAtsRecheck} disabled={atsChecking}>
@@ -696,13 +797,13 @@ export function CareerOS() {
                             <small>The PDF endpoint independently runs the ATS robot again; client-side state alone cannot bypass the gate.</small>
                           </div>
                           <button className="button primary" onClick={generatePdf} disabled={!atsRecheck.pass || pdfGenerating}>
-                            {pdfGenerating ? "Generating PDF..." : "Generate ATS-passed PDF"}
+                            {pdfGenerating ? "Generating PDF..." : "Generate checked PDF"}
                           </button>
                         </div>
                         {pdfError && <div className="inlineError">{pdfError}</div>}
                       </>
                     ) : (
-                      <p className="muted">The robot checks evidence integrity, job-language alignment, ATS structure, readability, impact, keyword stuffing, and contact readiness.</p>
+                      <p className="muted">These checks cover selected facts, wording, structure and readability. They cannot predict employer screening. Review every change yourself.</p>
                     )}
                   </article>
 
@@ -713,7 +814,7 @@ export function CareerOS() {
                           <span className="eyebrow">Tailored version</span>
                           <h2>Recruiter-ready draft</h2>
                         </div>
-                        <button className="button primary small" onClick={applyTweakedResume} disabled={!atsRecheck?.pass}>Use after ATS pass</button>
+                        <button className="button primary small" onClick={applyTweakedResume} disabled={!atsRecheck?.pass}>Use after internal checks</button>
                       </div>
                       <pre className="resumePreview">{tweakResult.rewrittenResume}</pre>
                     </article>
@@ -817,9 +918,9 @@ export function CareerOS() {
               <div className="evaluateGrid">
                 <article className="panel">
                   <label className="fieldLabel" htmlFor="jd">Job description</label>
-                  <textarea id="jd" className="jdEditor" value={jd} onChange={(event) => setJd(event.target.value)} />
+                  <textarea id="jd" className="jdEditor" value={jd} onChange={(event) => changePosting(event.target.value)} />
                   <div className="inlineActions">
-                    <button className="button ghost small" onClick={() => setJd(demoJob)}>Load demo</button>
+                    <button className="button ghost small" onClick={() => changePosting(demoJob)}>Load demo</button>
                     <button className="button primary" onClick={runEvaluation} disabled={evaluating}>
                       {evaluating ? "Evaluating..." : "Evaluate role"}
                     </button>
@@ -832,7 +933,7 @@ export function CareerOS() {
                   <div className="policyItem"><span>01</span><p>Explicit requirements carry more weight than guessed keywords.</p></div>
                   <div className="policyItem"><span>02</span><p>Hard no-sponsorship or clearance language can block the recommendation.</p></div>
                   <div className="policyItem"><span>03</span><p>Posting-legitimacy checks are observations, not accusations.</p></div>
-                  <div className="policyItem"><span>04</span><p>Resume evidence is never invented to close a gap.</p></div>
+                  <div className="policyItem"><span>04</span><p>Leave gaps visible when your resume lacks supporting evidence.</p></div>
                 </aside>
               </div>
 
@@ -841,18 +942,18 @@ export function CareerOS() {
                   <div className="evaluationScoreGrid">
                     <article className="panel scoreSignal">
                       <span className="eyebrow">Evidence fit</span>
-                      <strong>{evaluation.score}%</strong>
+                      <strong>{evaluation.score}/100</strong>
                       <small>Resume ↔ role alignment</small>
                     </article>
-                    <article className="panel scoreSignal roleChanceSignal">
+                    <article className="panel scoreSignal roleSignal">
                       <span className="eyebrow">Role-screening heuristic</span>
-                      <strong>{evaluation.roleChance.percentage}%</strong>
-                      <small>{evaluation.roleChance.label} · {evaluation.roleChance.confidence} confidence</small>
+                      <strong>{evaluation.roleAlignment.label}</strong>
+                      <small>{evaluation.roleAlignment.confidence} confidence · not a hiring probability</small>
                     </article>
                     <article className="panel scoreSignal sponsorSignal">
-                      <span className="eyebrow">Posting-based visa signal</span>
-                      <strong>{evaluation.sponsorship.percentage}%</strong>
-                      <small>{evaluation.sponsorship.label} · posting-based</small>
+                      <span className="eyebrow">Sponsorship language in posting</span>
+                      <strong>{evaluation.sponsorship.label}</strong>
+                      <small>{evaluation.sponsorship.confidence} confidence · from posting text only</small>
                     </article>
                   </div>
 
@@ -873,19 +974,19 @@ export function CareerOS() {
                   <article className="panel estimateExplain">
                     <div>
                       <span className="eyebrow">How these heuristics are calculated</span>
-                      <h2>Heuristic scores, not hiring probabilities.</h2>
+                      <h2>What the posting says</h2>
                     </div>
                     <div className="estimateColumns">
                       <div>
-                        <strong>Role heuristic factors</strong>
-                        {evaluation.roleChance.factors.map((factor) => <span key={factor}>• {factor}</span>)}
+                        <strong>Role alignment factors</strong>
+                        {evaluation.roleAlignment.factors.map((factor) => <span key={factor}>• {factor}</span>)}
                       </div>
                       <div>
                         <strong>Sponsorship basis</strong>
                         {evaluation.sponsorship.reasons.map((reason) => <span key={reason}>• {reason}</span>)}
                       </div>
                     </div>
-                    <p>{evaluation.roleChance.disclaimer} Employer sponsorship cannot be confirmed from posting language alone; verify it with the recruiting team.</p>
+                    <p>{evaluation.roleAlignment.disclaimer} Employer sponsorship cannot be confirmed from posting language alone; verify it with the recruiting team.</p>
                   </article>
 
                   <div className="threeCol">
@@ -953,8 +1054,8 @@ export function CareerOS() {
                   <span className="eyebrow">Live Explore</span>
                   <h1>Pull real employer jobs into your workspace.</h1>
                   <p>
-                    Choose the role you want, then paste a supported public employer careers URL. Career OS fetches the live board,
-                    filters for your chosen role(s), ranks the results, shows role chance and sponsorship signal, and preserves the official apply link.
+                    Choose the role you want, then paste a supported public employer careers URL. Carrier OS requests the board,
+                    filters for your chosen role(s), ranks the results, shows role alignment and sponsorship signal, and preserves the official apply link.
                   </p>
                 </div>
                 <span className="subtlePill">Live source · no paid feed required</span>
@@ -972,7 +1073,7 @@ export function CareerOS() {
                   <span>What role do you want to check?</span>
                   <input
                     value={roleFocus}
-                    onChange={(event) => setRoleFocus(event.target.value)}
+                    onChange={(event) => { clearBoard(); setRoleFocus(event.target.value); }}
                     placeholder="e.g. Product Manager, Registered Nurse, Mechanical Engineer"
                   />
                   <small>Use commas for multiple role titles. The scan filters around your choices before deep scoring.</small>
@@ -980,7 +1081,7 @@ export function CareerOS() {
                 <div className="liveSourceRow">
                   <input
                     value={liveSource}
-                    onChange={(event) => setLiveSource(event.target.value)}
+                    onChange={(event) => { clearBoard(); setLiveSource(event.target.value); }}
                     placeholder="Employer careers URL from Greenhouse, Lever, Ashby, SmartRecruiters, or Workday"
                   />
                   <button className="button primary" onClick={loadLiveBoard} disabled={liveLoading || !liveSource.trim()}>
@@ -988,7 +1089,7 @@ export function CareerOS() {
                   </button>
                 </div>
                 <div className="liveExamples">
-                  <span>Career OS accepts only supported public ATS hosts; arbitrary URLs are rejected. Large daily scans use a two-pass dedupe/filter/rank pipeline up to 10,000 jobs per batch.</span>
+                  <span>Carrier OS accepts supported public boards. Check the posting on the employer site before applying. The separate batch API limits input to 10,000 jobs and 16 MiB. Throughput is unmeasured.</span>
                   {liveFetchedAt && <strong>Last fetched: {new Date(liveFetchedAt).toLocaleString()}</strong>}
                 </div>
                 {liveError && <div className="inlineError">{liveError}</div>}
@@ -997,7 +1098,7 @@ export function CareerOS() {
               <div className="filterBar">
                 <span>Live source first</span>
                 <span>High fit first</span>
-                <span>Role chance visible</span>
+                <span>Check posting dates before applying</span>
                 <span>Visa signal visible</span>
                 <span>Official apply link</span>
               </div>
@@ -1016,9 +1117,9 @@ export function CareerOS() {
                           {job.updatedAt && <span>Source timestamp: {new Date(job.updatedAt).toLocaleDateString()}</span>}
                         </div>
                         <div className="liveSignals">
-                          <span><b>{job.fit}%</b> fit</span>
-                          <span><b>{job.roleChance}%</b> role heuristic · {job.roleConfidence}</span>
-                          <span><b>{job.sponsorshipChance}%</b> visa signal · {job.sponsorshipLabel}</span>
+                          <span><b>{job.fit}/100</b> fit</span>
+                          <span><b>{job.roleAlignment}</b> · {job.roleConfidence}</span>
+                          <span><b>{job.sponsorshipLabel}</b> sponsorship language</span>
                         </div>
                       </div>
                       <div className="jobRight">
@@ -1035,7 +1136,7 @@ export function CareerOS() {
                 <>
                   <div className="demoDivider">
                     <span />
-                    <strong>Demo catalog fallback</strong>
+                    <strong>Sample jobs · illustrative only</strong>
                     <span />
                   </div>
                   <div className="jobList">
@@ -1051,7 +1152,7 @@ export function CareerOS() {
                           <div className="tagRow">{job.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
                         </div>
                         <div className="jobRight">
-                          <div className="fitBadge"><strong>{job.fit}%</strong><span>fit</span></div>
+                          <div className="fitBadge"><strong>{job.fit}/100</strong><span>fit</span></div>
                           <small>Sponsorship: {job.sponsor}</small>
                           <button className="button secondary small" onClick={() => saveDemoJob(job)}>
                             {tracker.some((item) => item.id === job.id) ? "In pipeline" : "Save role"}
@@ -1166,10 +1267,11 @@ export function CareerOS() {
                       <div className="columnStack">
                         {tracker.filter((item) => item.status === status).map((item) => (
                           <article className="pipelineCard" key={item.id}>
-                            <small>{item.company}</small>
+                            <small>{item.company} · {item.source === "Sample" ? "Sample role" : item.applyUrl ? item.source + " posting" : "Source unverified"}</small>
+                            {item.applyUrl && item.fetchedAt && <p>Fetched {new Date(item.fetchedAt).toLocaleString()}</p>}
                             <h3>{item.title}</h3>
                             <p>{item.location}</p>
-                            <div className="pipelineMeta"><span>{item.fit}% fit</span><span>{item.sponsor}</span></div>
+                            <div className="pipelineMeta"><span>{item.fit}/100 fit</span><span>{item.sponsor}</span></div>
                             <div className="reviewGate">
                               <span className={item.reviewed ? "gateDone" : "gatePending"}>{item.reviewed ? "Reviewed" : "Review required"}</span>
                               {!item.reviewed && <button type="button" onClick={() => markReviewed(item.id)}>Mark reviewed</button>}
@@ -1322,7 +1424,7 @@ export function CareerOS() {
                   </label>
                   <label className="formField">
                     <span>Role(s) to check now</span>
-                    <input value={roleFocus} onChange={(event) => setRoleFocus(event.target.value)} placeholder="One role or comma-separated roles" />
+                    <input value={roleFocus} onChange={(event) => { clearBoard(); setRoleFocus(event.target.value); }} placeholder="One role or comma-separated roles" />
                   </label>
                   <label className="formField">
                     <span>Search geography</span>
@@ -1330,7 +1432,12 @@ export function CareerOS() {
                   </label>
                   <label className="formField">
                     <span>Work authorization</span>
-                    <select value={workAuthMode} onChange={(event) => setWorkAuthMode(event.target.value as "future-sponsorship" | "no-sponsorship-needed" | "unknown")}>
+                    <select value={workAuthMode} onChange={(event) => {
+                      clearBoard();
+                      invalidateDraft();
+                      setEvaluation(null);
+                      setWorkAuthMode(event.target.value as typeof workAuthMode);
+                    }}>
                       <option value="future-sponsorship">I need future visa sponsorship</option>
                       <option value="no-sponsorship-needed">I do not need sponsorship</option>
                       <option value="unknown">Prefer not to apply sponsorship as a constraint</option>
@@ -1349,6 +1456,10 @@ export function CareerOS() {
                     <span className="switch on"><i /></span>
                   </div>
                   <button className="button primary" onClick={saveProfile}>Save profile</button>
+                  <p>Saved data stays in this browser without encryption. Analysis and PDF requests send text to the app server. Review dates, employers and every claim before applying.</p>
+                  <p>Exports contain personal information. Store downloads securely and delete copies separately.</p>
+                  <button className="button secondary" onClick={exportLocalData}>Export saved data</button>
+                  <button className="button secondary" onClick={deleteLocalData}>Delete saved data</button>
                 </article>
 
                 <aside className="panel profilePreview">
